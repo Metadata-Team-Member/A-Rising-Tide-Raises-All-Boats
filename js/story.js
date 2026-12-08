@@ -13,11 +13,11 @@
   function frame(pour, connected) { return { pour: pour, connected: connected }; }
   var CHAPTERS = [
     { id: "table", caption: "Five groups share an environment, but are siloed. Each boat can only rise on what resources they have available to them.", duration: 5500, from: frame(0, 0), to: frame(0, 0) },
-    { id: "round", caption: "The same resources are poured into each container. Open ones fill. A leak, a narrow neck and a cover leave the others low.", duration: 14000, from: frame(0, 0), to: frame(5, 0) },
-    { id: "gap", caption: "Same pour. Different levels. Nothing can cross the walls, so some boats stay low.", duration: 5500, from: frame(5, 0), to: frame(5, 0) },
-    { id: "idea", caption: "The containers are joined. The walls between them come down, and the resources already on the table move to every boat.", duration: 18000, from: frame(5, 0), to: frame(5, 1) },
-    { id: "together", caption: "One shared level. The boats that were stuck rise, because the containers now hold the resources together.", duration: 7000, from: frame(5, 1), to: frame(5, 1) },
-    { id: "lesson", caption: "A rising tide raises all boats when what is added can reach every boat. Joining the containers is what makes that possible.", duration: 8000, from: frame(5, 1), to: frame(5, 1) },
+    { id: "round", caption: "The same resources are added for every group. Where access is open, the boat rises. A leak, a narrow opening and a cover block the others from using what was added.", duration: 14000, from: frame(0, 0), to: frame(5, 0) },
+    { id: "gap", caption: "Same resources. The difference is access. Those blockers keep three boats low.", duration: 5500, from: frame(5, 0), to: frame(5, 0) },
+    { id: "idea", caption: "The blockers are removed, and the silos are joined. The resources already in the environment can reach every boat.", duration: 18000, from: frame(5, 0), to: frame(5, 1) },
+    { id: "together", caption: "One shared level. The boats that were blocked rise, because nothing is restricting their access anymore.", duration: 7000, from: frame(5, 1), to: frame(5, 1) },
+    { id: "lesson", caption: "A rising tide raises all boats when access to the resources is not blocked. Removing those blockers is what lets every boat rise.", duration: 8000, from: frame(5, 1), to: frame(5, 1) },
   ];
   var STORY_MS = CHAPTERS.reduce(function (sum, chapter) { return sum + chapter.duration; }, 0);
   function smooth(progress) {
