@@ -43,4 +43,11 @@ h1 { margin: 0; font-size: clamp(1.7rem, 3vw, 2.4rem); font-weight: 650; letter-
   to { transform: translateX(16px); opacity: 0.15; }
 }
 @media (max-width: 720px) { .exhibit { padding-inline: 12px; } .cap { font-size: 0.95rem; } }
-@media (prefers-reduced-motion: reduce) { .cap, .flow-dot { animation: none; } }
+.ping-ring { fill: none; stroke: #4fd1c5; stroke-width: 1.6; transform-box: fill-box; transform-origin: center; animation: ping 1.8s ease-out infinite; }
+.ping-ring.delay { animation-delay: 0.9s; }
+.pick-arm { transform-box: fill-box; transform-origin: 0 0; animation: pick 0.42s ease-in-out infinite alternate; }
+.flame { transform-box: fill-box; transform-origin: center; animation: flame 0.28s ease-in-out infinite alternate; }
+@keyframes ping { from { transform: scale(0.35); opacity: 0.9; } to { transform: scale(3.1); opacity: 0; } }
+@keyframes pick { to { transform: rotate(-28deg); } }
+@keyframes flame { to { transform: scaleY(0.65); opacity: 0.55; } }
+@media (prefers-reduced-motion: reduce) { .cap, .ping-ring, .pick-arm, .flame { animation: none; } }

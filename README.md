@@ -2,11 +2,11 @@
 
 A short story you watch, not a dashboard.
 
-Five groups sit at one table. Each has its own container, and a boat in it. The same resources are poured into every container. Open containers fill. A leak, a narrow neck and a cover leave the others low, because nothing can cross the walls.
+Five groups share an environment, but they are siloed. The same resources are added to each one. Where nothing blocks access, the boat rises. A leak, a narrow opening and a cover keep the others low.
 
-Then the containers are joined. The walls between them come down. The jug does not get bigger. The resources already on the table move across, and every boat rises to one shared level.
+Then the boats signal each other, the way a conversation moves as rings, and they agree. Divers swim down to patch the leak. Others take the walls down. Jetpacks lift the cover and the narrow opening. The two higher levels share their resources out until everyone is even. The same resources come around again, and this time every boat rises together.
 
-That is the root of the idea. A rising tide raises all boats when what is added can reach every boat. Joining the containers is what makes that possible.
+A rising tide raises all boats when the blockers are cleared first. Then what is added reaches everyone at the same time.
 
 Nothing on the page is a forecast or a statistic.
 
