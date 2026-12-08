@@ -267,10 +267,10 @@ def palette():
         "frame": mat("Frame", "#9EC0FF", rough=0.4, metal=0.3), "slate": mat("Slate", "#1C2C46"),
         "glass": mat("Glass", "#CFE8FF", rough=0.05, alpha=0.18),
         "tick": mat("Tick", "#F4F8FF"), "tickDark": mat("TickDark", "#0E1A2C"),
-        "wall": mat("WallPanel", "#5C6F8E"), "wallLine": mat("WallMortar", "#2A3850"),
+        "wall": mat("WallPanel", "#5C6F8E"), "wallB": mat("WallPanelB", "#6E809E"), "wallLine": mat("WallMortar", "#2A3850"),
         "bolt": mat("Bolt", "#D8E2F2", rough=0.3, metal=0.6),
         "hazLight": mat("HazardLight", "#F2F2EE"), "hazDark": mat("HazardDark", "#141414"),
-        "crack": mat("CrackDark", "#05070A"), "patch": mat("PatchPlate", "#C9D2DE", rough=0.5, metal=0.4),
+        "crack": mat("CrackDark", "#05070A"), "crackLine": mat("CrackLine", "#F7FBFF"), "seal": mat("SealDisc", "#DCE6F0", rough=0.3), "sealRim": mat("SealRim", "#1A2333"), "patch": mat("PatchPlate", "#C9D2DE", rough=0.5, metal=0.4),
         "amber": mat("NeckAmber", "#F5B94A"), "amberDark": mat("NeckChevron", "#3A2606"),
         "lid": mat("LidGrey", "#D9DEE7"), "lidRib": mat("LidRib", "#2B3240"),
         "ceramic": mat("JugCeramic", "#F3EEE2", rough=0.35), "jugBand": mat("JugBand", "#2AA7C9"),
@@ -355,59 +355,122 @@ def build_tank(P):
     return c
 
 
+def chunk_yz(name, quad, t, m, coll, parent):
+    """A wall chunk: a quad in the YZ plane, extruded through the wall (X).
+    The object origin is the chunk centre, so it can tumble and shrink on its own."""
+    cy = sum(p[0] for p in quad) / len(quad)
+    cz = sum(p[1] for p in quad) / len(quad)
+    me = bpy.data.meshes.new(name)
+    bm = bmesh.new()
+    a = [bm.verts.new((-t / 2, y - cy, z - cz)) for (y, z) in quad]
+    b = [bm.verts.new((t / 2, y - cy, z - cz)) for (y, z) in quad]
+    bm.faces.new(a)
+    bm.faces.new(list(reversed(b)))
+    n = len(quad)
+    for i in range(n):
+        j = (i + 1) % n
+        bm.faces.new((a[i], a[j], b[j], b[i]))
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+    bm.to_mesh(me)
+    bm.free()
+    o = bpy.data.objects.new(name, me)
+    bpy.context.collection.objects.link(o)
+    o.location = (0, cy, cz)
+    return finish(o, m, coll, parent)
+
+
 def build_divider(P):
+    """A stone wall made of irregular chunks over a dark core.
+
+    The scene opens the gaps between chunks (dark cracks over the core) as the
+    divers chip away, then lets the chunks tumble into rubble on the tank floor.
+    """
+    import random
+    rng = random.Random(11)
     c = new_coll("divider")
     root = empty("Divider", (0, 0, 0), c)
     t = 0.06
-    h = HEIGHT - 0.02
+    h = HEIGHT - 0.06
     d = DEPTH - 0.03
-    box("WallPanel", (t, d, h), (0, 0, h / 2), P["wall"], c, root, bevel=0.006)
-    # brick-course mortar lines on both faces: reads as a wall, not glass
-    rows = 7
-    for k in range(1, rows):
-        z = k * h / rows
-        box(f"Course{k}", (t + 0.006, d + 0.004, 0.014), (0, 0, z), P["wallLine"], c, root)
-        off = 0.0 if k % 2 else d / 4
-        for j in (-1, 1):
-            box(f"Joint{k}_{j}", (t + 0.006, 0.014, h / rows), (0, off + j * d / 4, z - h / rows / 2), P["wallLine"], c, root)
-    box("CapTop", (t + 0.03, d + 0.02, 0.04), (0, 0, h), P["frame"], c, root, bevel=0.008)
-    for zz in (0.15, h - 0.15):
-        for side in (-1, 1):
-            cyl(f"Bolt{zz}{side}", 0.018, t + 0.03, (0, -d / 2 + 0.06, zz), P["bolt"], c, root, rot=(0, math.pi / 2, 0), verts=10)
-            cyl(f"BoltB{zz}{side}", 0.018, t + 0.03, (0, d / 2 - 0.06, zz), P["bolt"], c, root, rot=(0, math.pi / 2, 0), verts=10)
+    rows, cols = 7, 3
+    grid = {}
+    for r in range(rows + 1):
+        for k in range(cols + 1):
+            y = -d / 2 + d * k / cols
+            z = h * r / rows
+            if 0 < k < cols:
+                y += rng.uniform(-0.07, 0.07)
+            if 0 < r < rows:
+                z += rng.uniform(-0.05, 0.05)
+            grid[(r, k)] = (y, z)
+    for r in range(rows):
+        for k in range(cols):
+            quad = [grid[(r, k)], grid[(r, k + 1)], grid[(r + 1, k + 1)], grid[(r + 1, k)]]
+            chunk_yz(f"Chunk_{r}_{k}", quad, t, P["wall"] if (r + k) % 2 else P["wallB"], c, root)
+    box("WallCore", (t - 0.012, d - 0.02, h - 0.02), (0, 0, h / 2), P["wallLine"], c, root)
+    cap = empty("Cap", (0, 0, h + 0.02), c, root)
+    box("CapTop", (t + 0.03, d + 0.02, 0.04), (0, 0, h + 0.02), P["frame"], c, cap, bevel=0.008)
+    rebase(cap)
     return c
 
 
 def build_leak(P):
+    """A spider crack in the front glass, and the round seal that repairs it.
+
+    The crack is bright white lines over a dark shadow line (lightness contrast
+    on the teal water, no colour needed). The scene shrinks the crack closed and
+    pops the seal in as the diver works on it.
+    """
     c = new_coll("leak")
     root = empty("Leak", (0, 0, 0), c)
-    s = 0.36
-    box("LeakPlate", (s, 0.02, s), (0, 0, 0), P["hazLight"], c, root)
-    # Diagonal hazard stripes: dark bands on the light plate, clipped to it.
-    h = s / 2
-    for i in range(-4, 5):
-        o = i * 0.09
-        band = [(o - 0.022 - 1, -1), (o + 0.022 - 1, -1), (o + 0.022 + 1, 1), (o - 0.022 + 1, 1)]
-        pts = clip_poly(band, -h, h, -h, h)
-        if len(pts) >= 3:
-            prism(f"Stripe{i}", pts, 0.024, P["hazDark"], c, root)
-    # trim the stripes to the plate with a dark border frame
-    b = 0.03
-    for (sx, sz, lx, lz) in ((s + b, b, 0, s / 2), (s + b, b, 0, -s / 2), (b, s + b, s / 2, 0), (b, s + b, -s / 2, 0)):
-        box(f"Border{lx}{lz}", (sx, 0.03, sz), (lx, 0, lz), P["hazDark"], c, root)
-    # Centre disc, light, so the crack reads on top.
-    prism("CrackDisc", circle_poly(0.11, 24), 0.03, P["hazLight"], c, root, y=-0.004)
-    crack = [(-0.09, 0.07), (-0.02, 0.02), (-0.05, -0.01), (0.03, -0.03), (0.0, -0.06), (0.09, -0.08),
-             (0.02, -0.02), (0.05, 0.0), (-0.02, 0.04), (0.01, 0.08)]
-    prism("Crack", crack, 0.036, P["crack"], c, root, y=-0.004)
-    prism("Hole", circle_poly(0.03, 14, 0.035, -0.045), 0.04, P["crack"], c, root, y=-0.004)
-    # The patch: a bolted plate with a cross-brace. Hidden until patched.
-    patch = empty("Patch", (0, 0, 0), c, root)
-    box("PatchPlate", (0.26, 0.02, 0.26), (0, -0.03, 0), P["patch"], c, patch, bevel=0.01)
-    box("PatchBraceA", (0.3, 0.026, 0.04), (0, -0.04, 0), P["hazDark"], c, patch, rot=(0, math.radians(45), 0))
-    box("PatchBraceB", (0.3, 0.026, 0.04), (0, -0.04, 0), P["hazDark"], c, patch, rot=(0, math.radians(-45), 0))
-    for (bx, bz) in ((-0.1, -0.1), (0.1, -0.1), (-0.1, 0.1), (0.1, 0.1)):
-        sphere(f"PatchBolt{bx}{bz}", 0.022, (bx, -0.045, bz), P["bolt"], c, patch, seg=10, rings=6)
+    crack = empty("Crack", (0, 0, 0), c, root)
+    import random
+    rng = random.Random(7)
+
+    def seg(name, a, b, w):
+        ax, az = a
+        bx, bz = b
+        dx, dz = bx - ax, bz - az
+        length = math.hypot(dx, dz)
+        ang = math.atan2(dz, dx)
+        mid = ((ax + bx) / 2, (az + bz) / 2)
+        box(name + "Dark", (length + w, 0.006, w * 2.2), (mid[0], 0.004, mid[1]), P["crack"], c, crack, rot=(0, -ang, 0))
+        box(name, (length, 0.008, w), (mid[0], -0.002, mid[1]), P["crackLine"], c, crack, rot=(0, -ang, 0))
+
+    n = 8
+    tips = []
+    for i in range(n):
+        ang = 2 * math.pi * (i + rng.uniform(-0.25, 0.25)) / n
+        r = 0.015
+        pt = (r * math.cos(ang), r * math.sin(ang))
+        pts = [pt]
+        for k in range(3):
+            r += rng.uniform(0.045, 0.07)
+            ang += rng.uniform(-0.35, 0.35)
+            pts.append((r * math.cos(ang), r * math.sin(ang)))
+        for k in range(len(pts) - 1):
+            seg(f"Branch{i}_{k}", pts[k], pts[k + 1], 0.009 - k * 0.002)
+        tips.append(pts)
+    # Web rings between neighbouring branches.
+    for ring in (1, 2):
+        for i in range(n):
+            a = tips[i][ring]
+            b = tips[(i + 1) % n][ring]
+            if rng.random() < 0.8:
+                seg(f"Web{ring}_{i}", a, b, 0.005)
+    prism("Hole", [(0.022 * math.cos(t) * (1 + 0.25 * math.sin(3 * t)), 0.022 * math.sin(t) * (1 + 0.25 * math.sin(3 * t))) for t in [k * math.pi / 7 for k in range(14)]],
+          0.012, P["crack"], c, crack, y=-0.003)
+    # The seal: a round, frosted repair disc with a dark rim and four rivets.
+    seal = empty("Seal", (0, 0, 0), c, root)
+    prism("SealDisc", circle_poly(0.13, 32), 0.012, P["seal"], c, seal, y=-0.008)
+    bpy.ops.mesh.primitive_torus_add(major_radius=0.13, minor_radius=0.013, major_segments=32, minor_segments=8, location=(0, -0.01, 0), rotation=(math.pi / 2, 0, 0))
+    rim = bpy.context.active_object
+    rim.name = "SealRim"
+    apply(rim)
+    finish(rim, P["sealRim"], c, seal, smooth=True)
+    for k in range(4):
+        a = math.pi / 4 + k * math.pi / 2
+        sphere(f"SealRivet{k}", 0.014, (0.085 * math.cos(a), -0.016, 0.085 * math.sin(a)), P["sealRim"], c, seal, seg=8, rings=6)
     return c
 
 

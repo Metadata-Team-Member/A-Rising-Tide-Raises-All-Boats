@@ -4,7 +4,7 @@ import * as THREE from "three";
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { MODELS } from "./models.js";
-import { PLACES, LEAK_AT, BLOCKERS, blockerStatus, clamp01, smooth } from "./timeline.js";
+import { PLACES, LEAK_AT, BLOCKERS, blockerStatus, clamp01, smooth, surfaceAt as profileAt } from "./timeline.js";
 import { ICONS, PLACE_ICON } from "./icons.js";
 
 const CELL = 1.0;
@@ -28,6 +28,8 @@ export function webglAvailable() {
 }
 
 const fract = (v) => v - Math.floor(v);
+const DIVER_SIZE = 0.48;
+const JET_SIZE = 0.7;
 const hash = (n) => fract(Math.sin(n * 127.1 + 311.7) * 43758.5453);
 
 function gradientMap() {
@@ -127,12 +129,18 @@ export async function createThreeScene({ canvas, overlay, reducedMotion }) {
     side: THREE.BackSide,
   });
 
-  function prepare(gltf, { outline = false, clip = false, width = 0.006 } = {}) {
+  function prepare(gltf, { outline = false, clip = false, width = 0.006, merge = true, deep = false } = {}) {
     const root = gltf.scene;
     root.traverse((o) => {
       if (o.isMesh) o.material = convert(o.material, { clip });
     });
-    compact(root);
+    if (deep) {
+      const groups = [];
+      root.traverse((o) => {
+        if (!o.isMesh && o.children.some((c) => c.isMesh)) groups.push(o);
+      });
+      groups.forEach(compact);
+    } else if (merge) compact(root);
     if (outline) {
       const meshes = [];
       root.traverse((o) => {
@@ -164,17 +172,47 @@ export async function createThreeScene({ canvas, overlay, reducedMotion }) {
   tray.position.set(TRAY.x, 0, TRAY.z);
   scene.add(tray);
 
+  // Each wall is a set of stone chunks over a dark core. Chunks keep their own
+  // nodes so cracks can open between them and they can tumble into rubble.
   const walls = [1, 2, 3, 4].map((k) => {
-    const wall = prepare(k === 1 ? gltfs.divider : { scene: gltfs.divider.scene.clone(true) }, { clip: true });
+    const wall = prepare(k === 1 ? gltfs.divider : { scene: gltfs.divider.scene.clone(true) }, { clip: true, merge: false });
     wall.position.set(X(k), BASE, 0);
     scene.add(wall);
-    return wall;
+    const chunks = [];
+    let core = null;
+    let cap = null;
+    wall.traverse((o) => {
+      if (o.name.startsWith("Chunk")) chunks.push(o);
+      if (o.name === "WallCore") core = o;
+      if (o.name === "Cap") cap = o;
+    });
+    const parts = [...chunks, cap].filter(Boolean).map((o, i) => {
+      const seed = k * 31 + i * 7.3;
+      const side = hash(seed) < 0.5 ? -1 : 1;
+      const spread = 0.05 + hash(seed + 1) * 0.2;
+      return {
+        o,
+        rest: o.position.clone(),
+        isCap: o === cap,
+        delay: o === cap ? 0 : 0.05 + (1 - o.position.y / HEIGHT) * 0.12 + hash(seed + 2) * 0.28,
+        pile: new THREE.Vector3(side * spread, 0.022 + (0.2 - spread) * 0.22 * (0.4 + hash(seed + 3)), o.position.z * 0.85 + (hash(seed + 4) - 0.5) * 0.08),
+        spin: new THREE.Vector3((hash(seed + 5) - 0.5) * 2.4, (hash(seed + 6) - 0.5) * 2.0, side * Math.PI / 2 + (hash(seed + 7) - 0.5) * 0.8),
+        jitter: (hash(seed + 8) - 0.5) * 2,
+      };
+    });
+    // A near-black core, so the opening gaps read as dark cracks.
+    if (core) {
+      core.material = core.material.clone();
+      core.material.color.set(0x070b14);
+    }
+    return { wall, parts, core, coreRest: core ? core.position.clone() : null };
   });
 
-  const leak = prepare(gltfs.leak, { outline: true });
+  const leak = prepare(gltfs.leak, { deep: true });
   leak.position.set(X(LEAK_AT.x), Y(LEAK_AT.y), FRONT + 0.016);
   scene.add(leak);
-  const patch = find(leak, "Patch");
+  const crackNode = find(leak, "Crack");
+  const seal = find(leak, "Seal");
 
   const neck = prepare(gltfs.neck, { outline: true });
   scene.add(neck);
@@ -230,7 +268,7 @@ export async function createThreeScene({ canvas, overlay, reducedMotion }) {
   function crewNode(kind, i) {
     if (!crewNodes[i]) {
       const node = (kind === "jet" ? jetSrc : diverSrc).clone(true);
-      node.scale.setScalar(kind === "jet" ? 0.95 : 0.66);
+      node.scale.setScalar(kind === "jet" ? JET_SIZE : DIVER_SIZE);
       node.userData = { arm: find(node, "Arm"), fins: find(node, "Fins"), flame: find(node, "Flame"), kind };
       scene.add(node);
       crewNodes[i] = node;
@@ -244,9 +282,9 @@ export async function createThreeScene({ canvas, overlay, reducedMotion }) {
     uHeight: { value: 0.1 },
     uAmp: { value: motionScale },
     uSlosh: { value: 0 },
-    uCellX: { value: 0 },
     uLevels: { value: [0, 0, 0, 0, 0] },
-    uVary: { value: 0 },
+    uWidths: { value: [0.025, 0.025, 0.025, 0.025] },
+    uBumps: { value: [0, 1, 2, 3].map(() => new THREE.Vector3(0, 0, 1)) },
     uRipple: { value: new THREE.Vector3(0, 0, 0) },
     uDeep: { value: new THREE.Color(0x0b3b5c) },
     uShallow: { value: new THREE.Color(0x2fc4cf) },
@@ -254,8 +292,10 @@ export async function createThreeScene({ canvas, overlay, reducedMotion }) {
     uOpacity: { value: 0.5 },
   });
   const waterVertex = `
-    uniform float uTime, uHeight, uAmp, uSlosh, uCellX, uVary;
+    uniform float uTime, uHeight, uAmp, uSlosh;
     uniform float uLevels[5];
+    uniform float uWidths[4];
+    uniform vec3 uBumps[4];
     uniform vec3 uRipple;
     varying vec3 vWorld;
     varying float vSurf;
@@ -268,20 +308,25 @@ export async function createThreeScene({ canvas, overlay, reducedMotion }) {
     float wave(vec2 p) {
       return uAmp * (0.010 * sin(p.x * 7.0 + uTime * 1.7) + 0.007 * sin(p.y * 11.0 - uTime * 2.3 + p.x * 3.0)
         + 0.004 * sin((p.x + p.y) * 17.0 + uTime * 3.1) + rip(p))
-        + uSlosh * 0.07 * sin((p.x - uCellX) * 2.2 + uTime * 3.4);
+        + uSlosh * 0.07 * sin(p.x * 2.2 + uTime * 3.4);
     }
     void main() {
       float top = step(0.5, position.y);
       vec4 flat0 = modelMatrix * vec4(position.x, 0.0, position.z, 1.0);
-      // Joined water with the walls gone: the surface slopes from high to low.
-      float u = clamp(flat0.x + 2.0, 0.0, 4.0);
-      float i0 = floor(min(u, 3.999));
-      float f = smoothstep(0.0, 1.0, u - i0);
-      float la = uLevels[0], lb = uLevels[1];
-      if (i0 > 0.5) { la = uLevels[1]; lb = uLevels[2]; }
-      if (i0 > 1.5) { la = uLevels[2]; lb = uLevels[3]; }
-      if (i0 > 2.5) { la = uLevels[3]; lb = uLevels[4]; }
-      float base = mix(uHeight, mix(la, lb, f), uVary);
+      // One surface for all five cells (same maths as surfaceAt in timeline.js).
+      // Each wall is a step; the step hides inside a standing wall and widens
+      // into a smooth slope as the wall sinks, so the merge has no seam.
+      float u = flat0.x + 2.5;
+      float base = uLevels[0];
+      for (int k = 0; k < 4; k++) {
+        float b = float(k) + 1.0;
+        float w = uWidths[k];
+        base += (uLevels[k + 1] - uLevels[k]) * smoothstep(b - w, b + w, u);
+        vec3 bp = uBumps[k];
+        float q = (u - bp.x) / bp.z;
+        base += bp.y * exp(-q * q);
+      }
+      base = max(base, 0.012);
       vSurf = base;
       float h = top * (base + wave(flat0.xz));
       vec4 world = modelMatrix * vec4(position.x, h, position.z, 1.0);
@@ -320,7 +365,8 @@ export async function createThreeScene({ canvas, overlay, reducedMotion }) {
       gl_FragColor = vec4(col, alpha);
     }`;
   function waterMesh(width) {
-    const geo = new THREE.BoxGeometry(width, 1, DEPTH - 0.03, Math.max(8, Math.round(width * 22)), 1, 14);
+    // Slightly thinner than the walls, so a standing wall cleanly hides the step.
+    const geo = new THREE.BoxGeometry(width, 1, DEPTH - 0.05, Math.max(8, Math.round(width * 44)), 1, 14);
     geo.translate(0, 0.5, 0);
     const mat = new THREE.ShaderMaterial({ uniforms: waterUniforms(), vertexShader: waterVertex, fragmentShader: waterFragment, transparent: true, depthWrite: false });
     const mesh = new THREE.Mesh(geo, mat);
@@ -329,13 +375,8 @@ export async function createThreeScene({ canvas, overlay, reducedMotion }) {
     scene.add(mesh);
     return mesh;
   }
-  const columns = [0, 1, 2, 3, 4].map((i) => {
-    const m = waterMesh(CELL - 0.075);
-    m.position.x = X(i + 0.5);
-    return m;
-  });
-  const joined = waterMesh(CELL * 5 - 0.03);
-  joined.position.x = 0;
+  const water = waterMesh(CELL * 5 - 0.03);
+  water.position.x = 0;
 
   const trayWater = new THREE.Mesh(new THREE.BoxGeometry(0.66, 1, 0.38), new THREE.MeshToonMaterial({ color: 0x35c3cf, gradientMap: gradient, transparent: true, opacity: 0.9 }));
   trayWater.geometry.translate(0, 0.5, 0);
@@ -369,7 +410,7 @@ export async function createThreeScene({ canvas, overlay, reducedMotion }) {
 
   const dropGeo = new THREE.SphereGeometry(1, 8, 6);
   const dropMat = new THREE.MeshToonMaterial({ color: 0xffffff, gradientMap: gradient });
-  const DROPS = 72;
+  const DROPS = 200;
   const drops = new THREE.InstancedMesh(dropGeo, dropMat, DROPS);
   drops.frustumCulled = false;
   for (let i = 0; i < DROPS; i++) drops.setColorAt(i, new THREE.Color(0xc8fbf6));
@@ -456,7 +497,7 @@ export async function createThreeScene({ canvas, overlay, reducedMotion }) {
     neck: label("blocker", `${ICONS.neck}<span class="name">Narrow neck</span>`),
     lid: label("blocker", `${ICONS.lid}<span class="name">Cover</span>`),
   };
-  const clearedText = { leak: "Patched", neck: "Lifted away", lid: "Lifted away" };
+  const clearedText = { leak: "Repaired", neck: "Lifted away", lid: "Lifted away" };
   const trayTag = label("tray", `${ICONS.tray}<span>Lost through the leak</span>`);
   const agreeTag = label("agree", `${ICONS.check}<span>Agreed: clear the blockers first</span>`);
   const project = new THREE.Vector3();
@@ -518,46 +559,77 @@ export async function createThreeScene({ canvas, overlay, reducedMotion }) {
     const amp = motionScale;
 
     // Water
-    const surfaceAt = (i) => Y(levels[i]);
-    const flowing = state.walls.drop >= 0.98;
-    columns.forEach((m, i) => {
-      m.visible = !state.one && !flowing;
-      const u = m.material.uniforms;
-      u.uTime.value = t;
-      u.uHeight.value = Math.max(0.012, levels[i] * HEIGHT);
-      u.uSlosh.value = state.slosh * amp * (i % 2 ? 1 : -1) * 0.6;
-      u.uCellX.value = X(i + 0.5);
-      u.uRipple.value.set(0, 0, 0);
-    });
-    joined.visible = state.one || flowing;
-    const ju = joined.material.uniforms;
-    ju.uTime.value = t;
-    ju.uHeight.value = levels[0] * HEIGHT;
-    ju.uVary.value = state.one ? 0 : 1;
-    for (let i = 0; i < 5; i++) ju.uLevels.value[i] = levels[i] * HEIGHT;
-    ju.uSlosh.value = state.slosh * amp;
-    ju.uRipple.value.set(0, 0, 0);
+    // Height of the shared surface at a cell coordinate (same as the shader).
+    const profile = (x) => Y(profileAt(x, levels, state.water.widths, (state.water.bumps || []).map((b) => ({ ...b, a: b.a * amp }))));
+    const surfaceAt = (i) => profile(i + 0.5);
+    const wu = water.material.uniforms;
+    wu.uTime.value = t;
+    for (let i = 0; i < 5; i++) wu.uLevels.value[i] = levels[i] * HEIGHT;
+    for (let k = 0; k < 4; k++) wu.uWidths.value[k] = state.water.widths[k];
+    const bumps = state.water.bumps || [];
+    for (let k = 0; k < 4; k++) {
+      const bp = bumps[k];
+      wu.uBumps.value[k].set(bp ? bp.x : 0, bp ? bp.a * HEIGHT * amp : 0, bp ? bp.w : 1);
+    }
+    wu.uSlosh.value = state.slosh * amp * 0.8;
+    wu.uRipple.value.set(0, 0, 0);
     trayWater.scale.y = Math.max(0.001, state.tray * 0.065);
     trayWater.visible = state.tray > 0.01;
 
-    // Walls sink into the plinth slots.
-    walls.forEach((w) => {
-      w.position.y = BASE - state.walls.drop * (HEIGHT + 0.02);
-      w.visible = state.walls.drop < 0.995;
+    // Walls: cracks open between the chunks as the divers chip, then the
+    // chunks tumble down and settle as low rubble on the tank floor.
+    const crack = state.walls.crack || 0;
+    const crumble = state.walls.crumble || 0;
+    const wallFx = [];
+    walls.forEach(({ parts, core, coreRest }, w) => {
+      for (const p of parts) {
+        const o = p.o;
+        const local = clamp01((crumble - p.delay) / 0.5);
+        const fall = local * local;
+        if (local <= 0) {
+          // Cracking: the gaps nearest the divers (low middle of the wall) open first.
+          const dist = Math.abs(p.rest.y - 0.32) / HEIGHT;
+          const open = p.isCap ? 0 : smooth(crack * 1.7 - dist * 1.1);
+          o.position.set(p.rest.x + p.jitter * 0.004 * open, p.rest.y - 0.004 * open, p.rest.z + p.jitter * 0.006 * open);
+          o.rotation.set(0, 0, p.jitter * 0.05 * open);
+          o.scale.set(1, 1 - 0.2 * open, 1 - 0.16 * open);
+        } else {
+          const arc = Math.sin(Math.PI * local) * 0.05;
+          o.position.set(
+            p.rest.x + (p.pile.x - p.rest.x) * smooth(local),
+            p.rest.y + (p.pile.y - p.rest.y) * fall + arc,
+            p.rest.z + (p.pile.z - p.rest.z) * smooth(local),
+          );
+          o.rotation.set(p.spin.x * fall, p.spin.y * fall, (p.isCap ? 0.15 : p.spin.z) * fall + p.jitter * 0.05 * (1 - fall));
+          const shrink = 1 - 0.42 * smooth(local);
+          o.scale.set(p.isCap ? 0.9 : 1, (p.isCap ? 1 : 0.87) * shrink, (p.isCap ? 0.55 : 0.9) * shrink);
+        }
+      }
+      if (core) {
+        const left = 1 - smooth(crumble * 1.6);
+        core.visible = left > 0.02;
+        core.scale.y = Math.max(0.001, left);
+        core.position.y = coreRest.y * left;
+      }
+      if (crumble > 0.02 && crumble < 0.95) wallFx.push(X(w + 1));
     });
 
     // Boats bob on their own surface and lean into the slosh.
     boats.forEach((b, i) => {
       const bob = Math.sin(t * 1.7 + i * 1.3) * 0.012 * amp;
       b.position.set(X(i + 0.5), surfaceAt(i) - 0.005 + bob, 0.02);
-      b.rotation.z = (Math.sin(t * 1.25 + i * 2.1) * 0.05 + state.slosh * 0.12 * Math.sin(t * 3.4 + i)) * amp;
+      const e = 0.12;
+      const tiltWave = Math.atan2(profile(i + 0.5 + e) - profile(i + 0.5 - e), 2 * e) * 0.6;
+      b.rotation.z = (Math.sin(t * 1.25 + i * 2.1) * 0.05 + state.slosh * 0.12 * Math.sin(t * 3.4 + i)) * amp + tiltWave;
       b.rotation.x = Math.sin(t * 0.9 + i) * 0.03 * amp;
     });
 
     // Blockers
+    // The crack closes up while the round seal is pressed on over it.
     const patchK = state.leak.patched;
-    patch.visible = patchK > 0.01;
-    patch.scale.setScalar(Math.max(0.001, smooth(patchK * 1.3)));
+    seal.visible = patchK > 0.01;
+    seal.scale.setScalar(Math.max(0.001, smooth(patchK * 1.4)));
+    crackNode.scale.setScalar(Math.max(0.001, 1 - 0.85 * smooth(patchK)));
     const leakScale = 1 - smooth(state.leak.gone);
     leak.visible = leakScale > 0.01;
     leak.scale.setScalar(Math.max(0.001, leakScale));
@@ -596,7 +668,7 @@ export async function createThreeScene({ canvas, overlay, reducedMotion }) {
       if (hits === "water") {
         emitters.push({ pos: end, strength: on, count: 18, rate: 1.6, seed: 1, spread: 0.18, up: 0.22, gravity: 0.3, size: 0.016 });
         rippleAt.push({ x: end.x, y: surfaceAt(cell) + 0.004, z: 0.02, k: on });
-        (joined.visible ? joined : columns[cell]).material.uniforms.uRipple.value.set(end.x, 0.02, on * amp);
+        wu.uRipple.value.set(end.x, 0.02, on * amp);
       } else if (hits === "neck") {
         // Most of it pools in the funnel and splashes; a trickle gets through.
         emitters.push({ pos: end, strength: on, count: 18, rate: 1.4, seed: 5, spread: 0.3, up: 0.16, gravity: 0.5, size: 0.022, color: 0x1f8fa6 });
@@ -604,7 +676,7 @@ export async function createThreeScene({ canvas, overlay, reducedMotion }) {
         tube(tubeIdx++, [below, v3(cx + 0.002, (below.y + surfaceAt(cell)) / 2, 0.02), v3(cx, surfaceAt(cell), 0.02)], 0.011 * on);
         emitters.push({ pos: v3(cx, RIM - 0.01, 0.02), strength: on, count: 6, rate: 1.3, seed: 33, spread: 0.05, up: 0.0, gravity: 0.25, size: 0.011 });
         rippleAt.push({ x: cx, y: surfaceAt(cell) + 0.004, z: 0.02, k: on * 0.45 });
-        columns[cell].material.uniforms.uRipple.value.set(cx, 0.02, on * 0.4 * amp);
+        wu.uRipple.value.set(cx, 0.02, on * 0.4 * amp);
       } else if (hits === "lid") {
         // It bounces off the cover and runs down the outside of the glass.
         emitters.push({ pos: end, strength: on, count: 30, rate: 1.9, seed: 9, spread: 0.7, up: 0.4, gravity: 1.0, size: 0.028, color: 0x1f8fa6 });
@@ -620,9 +692,11 @@ export async function createThreeScene({ canvas, overlay, reducedMotion }) {
     // The leak drains into the tray until it is patched.
     const flow = state.leak.flow;
     if (flow > 0.02) {
-      const hole = v3(leak.position.x + 0.035, leak.position.y - 0.045, FRONT + 0.035);
+      // Water sprays out of the crack and arcs down into the tray.
+      const hole = v3(leak.position.x, leak.position.y, FRONT + 0.03);
       const land = v3(TRAY.x + 0.02, 0.03 + state.tray * 0.065, TRAY.z - 0.06);
-      tube(tubeIdx++, [hole, v3(hole.x + 0.02, hole.y - 0.03, hole.z + 0.12), v3(land.x, (hole.y + land.y) * 0.45, land.z), land], 0.012 * flow);
+      tube(tubeIdx++, [hole, v3(hole.x + 0.03, hole.y + 0.01, hole.z + 0.14), v3(land.x, (hole.y + land.y) * 0.5, land.z - 0.03), land], 0.014 * flow);
+      emitters.push({ pos: v3(hole.x, hole.y, hole.z + 0.02), strength: flow, count: 14, rate: 2.2, seed: 41, spread: 0.12, up: 0.06, gravity: 0.16, size: 0.011 });
       emitters.push({ pos: land, strength: flow, count: 10, rate: 1.7, seed: 21, spread: 0.1, up: 0.1, gravity: 0.2, size: 0.01 });
     }
     // Teams and Services spill over the rim when more is poured on top.
@@ -632,6 +706,23 @@ export async function createThreeScene({ canvas, overlay, reducedMotion }) {
         tube(tubeIdx++, [v3(ex, RIM + 0.01, FRONT - 0.02), v3(ex, RIM - 0.02, FRONT + 0.05), v3(ex, RIM * 0.5, FRONT + 0.07), v3(ex, 0.01, FRONT + 0.09)], 0.01 * on);
       }
     }
+    // Chips fly off where each wall diver's hammer lands.
+    state.crew.forEach((c, i) => {
+      if (c.kind !== "wall" || !c.working) return;
+      const hit = Math.abs(Math.sin(t * 7 + i));
+      const wx = Math.round(c.x);
+      emitters.push({ pos: v3(X(wx) - c.face * 0.035, Y(c.y) + 0.03, -0.14 + (i % 4) * 0.1 + 0.05), strength: 0.5 + 0.5 * hit, count: 5, rate: 1.9, seed: 60 + i * 9, spread: 0.12, up: 0.1, gravity: 0.22, size: 0.012, color: 0x9aa7bd, dirX: -c.face });
+    });
+    // Dust and grit as a wall crumbles.
+    wallFx.forEach((x, k) => {
+      emitters.push({ pos: v3(x, BASE + 0.35, 0.05), strength: 1, count: 12, rate: 1.1, seed: 90 + k * 13, spread: 0.3, up: 0.25, gravity: 0.6, size: 0.014, color: 0xb9c3d3 });
+    });
+    // Splashes where the rushing waters meet.
+    (state.water.bumps || []).forEach((bp, k) => {
+      if (bp.a * amp < 0.02) return;
+      const y = profile(bp.x);
+      emitters.push({ pos: v3(X(bp.x), y, 0.1), strength: Math.min(1, bp.a / 0.06), count: 9, rate: 1.5, seed: 120 + k * 11, spread: 0.2, up: 0.22, gravity: 0.5, size: 0.016 });
+    });
     for (let i = tubeIdx; i < tubes.length; i++) tube(i, null, 0);
     streamMat.uniforms.uTime.value = t;
     setDrops(emitters, t);
@@ -672,11 +763,12 @@ export async function createThreeScene({ canvas, overlay, reducedMotion }) {
       const show = c.show;
       node.visible = show > 0.01;
       if (!node.visible) return;
-      const s = (c.kind === "jet" ? 0.95 : 0.66) * (0.4 + 0.6 * smooth(show));
+      const s = (c.kind === "jet" ? JET_SIZE : DIVER_SIZE) * (0.4 + 0.6 * smooth(show));
       node.scale.setScalar(s);
       let y = Y(c.y);
-      let z = c.kind === "jet" ? 0.05 : -0.14 + (i % 4) * 0.1;
-      if (c.kind === "jet") y += 0.42 * smooth(clamp01((c.y - 1) * 4)) - 0.02;
+      // The leak diver works in front, against the inside of the front glass.
+      let z = c.kind === "jet" ? 0.05 : c.kind === "leak" ? -0.14 + (FRONT - 0.1 + 0.14) * smooth(c.go || 0) : -0.14 + (i % 4) * 0.1;
+      if (c.kind === "jet") y += 0.31 * smooth(clamp01((c.y - 1) * 4)) - 0.015;
       node.position.set(X(c.x), y + Math.sin(t * 3 + i) * 0.01 * amp, z);
       // Divers turn about 30 degrees toward the camera, so the mask, tank and
       // fins read as a person instead of a flat side-on tube. Jetpack people face front.
@@ -714,7 +806,8 @@ export async function createThreeScene({ canvas, overlay, reducedMotion }) {
     // Labels
     placeTags.forEach((el, i) => place(el, v3(X(i + 0.5), -0.07, 1.02), 1));
     const leakStatus = setBlockerTag("leak", state);
-    place(blockerTags.leak, v3(X(LEAK_AT.x) - 0.5, Y(LEAK_AT.y) + 0.02, FRONT + 0.05), leakStatus === "cleared" && (state.crewPhase === "home" || state.leak.gone > 0.2) ? 0 : 1);
+    // Right of the crack: the repairing diver works from the left.
+    place(blockerTags.leak, v3(X(LEAK_AT.x) + 0.5, Y(LEAK_AT.y) - 0.02, FRONT + 0.05), leakStatus === "cleared" && (state.crewPhase === "home" || state.leak.gone > 0.2) ? 0 : 1);
     // Labels sit on the front edge of each blocker's plate, so the jug and the
     // jetpack crew never cover them.
     const neckStatus = setBlockerTag("neck", state);

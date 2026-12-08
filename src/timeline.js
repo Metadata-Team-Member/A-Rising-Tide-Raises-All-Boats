@@ -15,7 +15,7 @@ export const PLACES = [
 ];
 
 export const BLOCKERS = {
-  leak: { cell: 0, name: "Leak", icon: "⚠", pattern: "black and white hazard stripes with a crack" },
+  leak: { cell: 0, name: "Leak", icon: "⚠", pattern: "a white spider crack in the glass" },
   neck: { cell: 1, name: "Narrow neck", icon: "⧗", pattern: "an hourglass funnel with dark chevrons" },
   lid: { cell: 3, name: "Cover", icon: "▦", pattern: "a lid with a crosshatch grid and a handle" },
 };
@@ -58,9 +58,9 @@ const OPENING = [
 const CLEAR_FIRST = OPENING.concat([
   { id: "talk", title: "Talk", caption: "The boats signal each other. The rings are the conversation: what is blocking access, and who still has resources to share.", duration: 6000, from: gone, to: talking },
   { id: "agree", title: "Agree", caption: "They agree. Clear the blockers together, then share what is already there.", duration: 4000, from: talking, to: agreed },
-  { id: "depart", title: "Crews go", caption: "Each boat sends its own people. Divers head for the leak and the walls beside them. Jetpacks fly up to the narrow neck and the cover.", duration: 7000, from: agreed, to: departed },
-  { id: "work", title: "Clear", caption: "They work together. The leak is patched, the walls go down, and the narrow neck and the cover are lifted away.", duration: 9000, from: departed, to: worked },
-  { id: "return", title: "Home", rush: true, caption: "With the blockers gone, the crews swim and fly back to their own boats. Where the walls stood, the water starts to flow.", duration: 6500, from: worked, to: home },
+  { id: "depart", title: "Crews go", caption: "Each boat sends its own people. Divers head for the cracked glass and the walls beside them. Jetpacks fly up to the narrow neck and the cover.", duration: 7000, from: agreed, to: departed },
+  { id: "work", title: "Clear", caption: "They work together. The crack is repaired, the walls are chipped until they crumble, and the narrow neck and the cover are lifted away.", duration: 9000, from: departed, to: worked },
+  { id: "return", title: "Home", rush: true, caption: "With the blockers gone, the crews swim and fly back to their own boats. Where the walls stood, the waters rush in and clash together.", duration: 6500, from: worked, to: home },
   { id: "share", title: "Share", caption: "The two higher levels share what they have with the others, until everyone meets on one level.", duration: 7000, from: home, to: shared },
   { id: "again", title: "Pour again", caption: "The same resources come around again. This time nothing blocks them, and every boat rises together.", duration: 10000, from: ready, to: lifted },
   { id: "lesson", title: "Lesson", caption: "A rising tide raises all boats when the blockers are cleared first. Then what is added reaches everyone at the same time.", duration: 7000, from: lifted, to: exited },
@@ -159,16 +159,60 @@ export const JOBS = [
   { kind: "wall", from: 4, wall: 3, side: "right", slot: 1, slots: 2, yOff: 0.22 },
 ];
 
-export const LEAK_AT = { x: 0.78, y: 0.16 };
+export const LEAK_AT = { x: 0.66, y: 0.17 };
 
-function jobTarget(job, lift, levels) {
-  if (job.kind === "leak") return { x: LEAK_AT.x - 0.12, y: LEAK_AT.y + 0.04, face: 1 };
+// One continuous water surface across all five cells. Each wall is a step
+// between two levels; while a wall stands the step hides inside it, and as the
+// wall crumbles the step widens into a smooth slope, so nothing can snap.
+export function waterWidths(crumble) {
+  const w = 0.025 + 0.45 * smooth(crumble);
+  return [w, w, w, w];
+}
+
+// When the walls crumble the high water rushes into the low cells. Each former
+// wall sends a surge front into the lower side; two fronts racing into one low
+// cell meet in its middle and clash, then everything settles. Returned as
+// bumps {x, a, w} (cells, fraction of tank height, half-width in cells).
+export function clashBumps(back, mode = "clear") {
+  if (mode !== "clear" || back <= 0 || back >= 1) return [];
+  const before = PLACES.map((_, i) => alone(i, 5));
+  const travel = 0.5 * smooth(back / 0.45);
+  const env = Math.sin(Math.PI * clamp01(back / 0.85)) * (1 - 0.35 * back);
+  const out = [];
+  for (let k = 0; k < 4; k++) {
+    const diff = before[k + 1] - before[k];
+    const dir = diff > 0 ? -1 : 1; // run toward the lower side
+    const a = Math.min(0.085, 0.32 * Math.abs(diff)) * env;
+    out.push({ x: k + 1 + dir * travel, a, w: 0.16 + 0.1 * travel });
+  }
+  return out;
+}
+
+export function surfaceAt(x, levels, widths, bumps = []) {
+  let h = levels[0];
+  for (const b of bumps) h += b.a * Math.exp(-(((x - b.x) / b.w) ** 2));
+  for (let k = 0; k < 4; k++) {
+    const b = k + 1;
+    const w = widths[k];
+    const t = Math.min(1, Math.max(0, (x - (b - w)) / (2 * w)));
+    h += (levels[k + 1] - levels[k]) * t * t * (3 - 2 * t);
+  }
+  return h;
+}
+
+function jobTarget(job, lift, levels, crumble) {
+  // The leak diver works from the left of the crack, in front of the glass's
+  // inner face, so nothing hides them.
+  if (job.kind === "leak") return { x: LEAK_AT.x - 0.19, y: LEAK_AT.y - 0.01, face: 1 };
   if (job.kind === "jet") return { x: job.from + 0.5, y: 1.06 + lift * 0.32, face: 1 };
   const wallX = job.wall + 1;
   const cell = job.side === "left" ? job.wall : job.wall + 1;
   const stagger = ((job.from * 7 + job.slot * 3) % 5) * 0.045;
-  const y = Math.max(0.1, Math.min(0.3, levels[cell] - 0.1)) + stagger + (job.yOff || 0) * Math.min(1, levels[cell]);
-  return job.side === "left" ? { x: wallX - 0.2, y, face: 1 } : { x: wallX + 0.2, y, face: -1 };
+  const swim = Math.max(0.1, Math.min(0.3, levels[cell] - 0.1)) + stagger + (job.yOff || 0) * Math.min(1, levels[cell]);
+  const y = swim;
+  // Close enough for the hammer to hit the wall; back off as it crumbles.
+  const off = 0.15 + 0.14 * smooth(crumble);
+  return job.side === "left" ? { x: wallX - off, y, face: 1 } : { x: wallX + off, y, face: -1 };
 }
 
 function jugState(pour, blocked) {
@@ -209,9 +253,15 @@ export function atTime(ms, mode = "clear") {
 export function sceneAt(ms, mode = "clear") {
   const now = atTime(ms, mode);
   const scene = now.scene;
-  const levels = levelsFor(scene, mode);
   const motion = crewMotion(scene.crew);
-  const open = smooth(Math.max(0, (motion.work - 0.12) / 0.88));
+  // As soon as the walls crumble the water starts to run; the rush in the
+  // Home chapter carries on from there without a jump.
+  const crumbleEarly = mode === "clear" ? clamp01((motion.work - 0.7) / 0.3) : 0;
+  const levels = levelsFor(mode === "clear" ? { ...scene, share: Math.max(scene.share, 0.3 * smooth(crumbleEarly)) } : scene, mode);
+  // Divers chip at the walls; cracks spread, then the walls crumble to rubble.
+  const crack = mode === "clear" ? smooth((motion.work - 0.05) / 0.62) : 0;
+  const crumble = mode === "clear" ? clamp01((motion.work - 0.7) / 0.3) : 0;
+  const open = crumble;
   const spread = Math.max(...levels) - Math.min(...levels);
   const one = mode === "clear" && spread < 0.045 && scene.share > 0.92;
   const lift = clamp01((motion.work - 0.15) / 0.85);
@@ -242,7 +292,7 @@ export function sceneAt(ms, mode = "clear") {
   const crew = JOBS.map((job) => {
     const homeX = job.from + 0.5 + (job.slot - (job.slots - 1) / 2) * 0.13;
     const homeY = levels[job.from] + 0.03;
-    const target = jobTarget(job, lift, levels);
+    const target = jobTarget(job, lift, levels, open);
     const outward = target.x >= homeX ? 1 : -1;
     return {
       kind: job.kind,
@@ -251,7 +301,9 @@ export function sceneAt(ms, mode = "clear") {
       y: lerp(homeY, target.y, motion.go),
       face: motion.phase === "work" ? target.face : motion.phase === "back" ? -outward : outward,
       show: motion.fade,
-      working: motion.phase === "work",
+      go: motion.go,
+      // Hammering stops once there is nothing left to hit.
+      working: motion.phase === "work" && (job.kind === "wall" ? crack < 1 : job.kind === "leak" ? patched < 1 : true),
     };
   });
 
@@ -272,7 +324,8 @@ export function sceneAt(ms, mode = "clear") {
     scene,
     levels,
     one,
-    walls: { drop: mode === "clear" ? open : 0 },
+    walls: { crack, crumble, drop: crumble },
+    water: { widths: waterWidths(crumble), bumps: clashBumps(motion.phase === "back" ? motion.back : 0, mode) },
     leak: { patched: mode === "clear" ? patched : 0, gone: mode === "clear" ? gone : 0, flow: mode === "clear" ? leakFlow : smooth((levels[0] - LEAK_AT.y + 0.02) / 0.05) },
     neck: { lift: mode === "clear" ? lift : 0, away: mode === "clear" ? carryAway : 0 },
     lid: { lift: mode === "clear" ? lift : 0, away: mode === "clear" ? carryAway : 0 },
@@ -303,7 +356,7 @@ export function describe(state) {
   const blockers = Object.keys(BLOCKERS)
     .map((id) => `${BLOCKERS[id].name} on ${PLACES[BLOCKERS[id].cell].label}: ${blockerStatus(state, id)}`)
     .join("; ");
-  const walls = state.walls.drop >= 0.98 ? "The walls are down." : state.walls.drop > 0 ? "The walls are coming down." : "Walls separate the five containers.";
+  const walls = state.walls.crumble >= 0.98 ? "The walls have crumbled to rubble on the floor." : state.walls.crumble > 0 ? "The walls are crumbling." : state.walls.crack > 0 ? "The divers are chipping cracks into the walls." : "Walls separate the five containers.";
   const jug = state.jug.stream > 0.1 ? ` The jug is pouring into ${PLACES[state.stream.cell].label}.` : "";
   return `${levels} ${walls} ${blockers}.${jug}`;
 }
