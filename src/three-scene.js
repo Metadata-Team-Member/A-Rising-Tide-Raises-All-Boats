@@ -4,7 +4,7 @@ import * as THREE from "three";
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { MODELS } from "./models.js";
-import { PLACES, LEAK_AT, BLOCKERS, blockerStatus, clamp01, smooth, surfaceAt as profileAt } from "./timeline.js";
+import { PLACES, LEAK_AT, clamp01, smooth, surfaceAt as profileAt } from "./timeline.js";
 import { ICONS, PLACE_ICON } from "./icons.js";
 
 const CELL = 1.0;
@@ -492,13 +492,6 @@ export async function createThreeScene({ canvas, overlay, reducedMotion }) {
     return el;
   };
   const placeTags = PLACES.map((p) => label("place", `${ICONS[PLACE_ICON[p.id]]}<span>${p.label}</span>`));
-  const blockerTags = {
-    leak: label("blocker", `${ICONS.leak}<span class="name">Leak</span>`),
-    neck: label("blocker", `${ICONS.neck}<span class="name">Narrow neck</span>`),
-    lid: label("blocker", `${ICONS.lid}<span class="name">Cover</span>`),
-  };
-  const clearedText = { leak: "Repaired", neck: "Lifted away", lid: "Lifted away" };
-  const trayTag = label("tray", `${ICONS.tray}<span>Lost through the leak</span>`);
   const agreeTag = label("agree", `${ICONS.check}<span>Agreed: clear the blockers first</span>`);
   const project = new THREE.Vector3();
   let width = 1;
@@ -515,19 +508,6 @@ export async function createThreeScene({ canvas, overlay, reducedMotion }) {
     el.style.visibility = "visible";
     el.style.opacity = String(Math.min(1, show));
     el.style.transform = `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px) translate(-50%, -50%)`;
-  }
-  function setBlockerTag(id, state) {
-    const status = blockerStatus(state, id);
-    const el = blockerTags[id];
-    const cleared = status === "cleared" || (id === "leak" && state.leak.patched > 0.6);
-    const text = cleared ? clearedText[id] : BLOCKERS[id].name;
-    const nameEl = el.querySelector(".name");
-    if (nameEl.textContent !== text) {
-      nameEl.textContent = text;
-      el.querySelector("svg").outerHTML = cleared ? ICONS.check : ICONS[id];
-    }
-    el.classList.toggle("cleared", cleared);
-    return status;
   }
 
   // --- camera fit -----------------------------------------------------------
@@ -805,16 +785,6 @@ export async function createThreeScene({ canvas, overlay, reducedMotion }) {
 
     // Labels
     placeTags.forEach((el, i) => place(el, v3(X(i + 0.5), -0.07, 1.02), 1));
-    const leakStatus = setBlockerTag("leak", state);
-    // Right of the crack: the repairing diver works from the left.
-    place(blockerTags.leak, v3(X(LEAK_AT.x) + 0.5, Y(LEAK_AT.y) - 0.02, FRONT + 0.05), leakStatus === "cleared" && (state.crewPhase === "home" || state.leak.gone > 0.2) ? 0 : 1);
-    // Labels sit on the front edge of each blocker's plate, so the jug and the
-    // jetpack crew never cover them.
-    const neckStatus = setBlockerTag("neck", state);
-    place(blockerTags.neck, v3(neck.position.x, neck.position.y + 0.02, 0.5), neckStatus === "cleared" ? 0 : 1 - clamp01(state.neck.away * 3));
-    const lidStatus = setBlockerTag("lid", state);
-    place(blockerTags.lid, v3(lid.position.x, lid.position.y + 0.04, 0.5), lidStatus === "cleared" ? 0 : 1 - clamp01(state.lid.away * 3));
-    place(trayTag, v3(TRAY.x - 0.72, 0.03, TRAY.z), state.tray > 0.05 && !(state.mode === "clear" && state.scene.share > 0.05) ? 1 : 0);
     place(agreeTag, v3(0, RIM + 0.86, 0), state.agree);
 
     renderer.render(scene, camera);

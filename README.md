@@ -75,7 +75,7 @@ npm run models       # rebuild assets/models/*.glb with Blender 4.5 (see below)
 
 ## Accessibility
 
-- Colour is never the only cue. Each blocker has its own shape, pattern and a text label that changes to "Repaired" or "Lifted away" with a tick. Each boat has its own silhouette and emblem, repeated next to its group's name.
+- Colour is never the only cue. Each blocker has its own shape and pattern (a white spider crack in the glass, an hourglass neck, a grid cover), and the captions and the screen-reader description say which blocker is there and whether it has been cleared. The floating blocker labels ("Narrow neck", "Cover", "Leak"/"Repaired", "Lost through the leak") were removed because they got in the way. Each boat has its own silhouette and emblem, repeated next to its group's name.
 - The story starts paused. Play, Restart and the chapter chips are real buttons; the current chapter is marked with `aria-current`, a filled chip and an underline.
 - The progress bar is a native slider you can click, drag or use from the keyboard, and it announces the chapter and time.
 - The caption is announced as it changes, and a text description of the scene (levels, walls and each blocker's state) updates with it.
