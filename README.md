@@ -1,71 +1,73 @@
 # A Rising Tide Raises All Boats
 
-A rising tide raises all boats. When the conditions of a shared system improve, the participants in that system can benefit as well. The harbour in this simulation can stand for a community, an organisation, a healthcare system, an education system, an industry, an ecosystem, a technological environment, or any other setting where people are affected by common conditions.
+A one-minute storyboard. Press play and watch.
 
-## Purpose
+The harbour stands for any shared system: a community, an organisation, a service, an ecosystem, or a workplace. The boats are the participants. They do not start from the same place.
 
-The page is an interactive exhibit. It explains the metaphor by letting you raise and lower one tide and watch every boat respond — not by a long essay. The boats do not start from the same place, and they do not always benefit equally. Existing barriers can slow some of them. Removing those barriers lets more of them rise with the same tide.
+The story has two halves:
 
-Nothing here is a forecast, a statistic, or a model of a particular economy, organisation, or population. The indicators are illustrative.
+1. **Without group support.** Conditions improve and the tide rises. Boats already in open water rise with it. Boats held by an anchor, shallow water, a closed channel, or a damaged dock do not rise as far.
+2. **With group support.** The tide does not get higher. People clear what was holding the others back, and those boats rise on the same tide.
 
-## Interactive features
+The lesson: a rising tide raises the boats that are free to move. Group support is what raises the rest.
 
-- **Overall conditions** — a slider from Struggling to Thriving. It is the tide.
-- **Show barriers** — reveals an anchor, shallow water, a restricted channel, and a damaged quay. The affected boats still rise, but less fully.
-- **Remove barriers** — clears those limits so the same tide can reach more participants.
-- **Reset simulation** — returns the harbour to its starting state.
-- Participant chips highlight each boat and describe its starting circumstances.
-- An insight line and, at the highest tide, a short reflection follow the current state.
-- Opportunity, wellbeing, participation, capability, resilience, and access move with the tide. Access and participation ease back while barriers are in place.
+Nothing on the page is a forecast, a statistic, or a model of a particular place.
 
-## What the scene means
+## Watch it
 
-| Element | Meaning |
+[Open the storyboard](https://metadata-team-member.github.io/A-Rising-Tide-Raises-All-Boats/)
+
+Press **Play**. The chapters run on their own. You can pause, restart, or jump to a chapter. Space plays and pauses. Arrow keys move between chapters.
+
+## What the picture means
+
+| What you see | What it means |
 | --- | --- |
-| The tide | The overall conditions within a shared system |
-| The boats | The participants affected by those conditions |
-| The harbour | The shared environment in which participants operate |
-| The barriers | Factors that can limit access to a shared improvement |
-| Removing barriers | Targeted action that lets more participants rise with the same tide |
+| The tide | The overall conditions of a shared system |
+| The boats | The participants in that system |
+| The harbour | The environment they share |
+| Boats that rise on their own | Participants who can already use an improvement |
+| Boats that stay lower | Participants held back by something local |
+| Barriers clearing | Group support. Not a bigger tide — help removing what was in the way |
 
 ## Run it locally
 
-No build step and no server are required. From this folder:
+No build step. From this folder:
 
 ```bash
 python3 -m http.server 8080
 ```
 
-Then open `http://localhost:8080`. You can also open `index.html` directly in a browser.
+Then open `http://localhost:8080`. You can also open `index.html` directly.
 
 ## Publish with GitHub Pages
 
-1. Push this repository to GitHub if it is not already there.
+This repository is published from the `main` branch, root folder.
+
+1. Push to `main`.
 2. Open **Settings → Pages**.
 3. Under **Build and deployment**, choose **Deploy from a branch**.
 4. Select the `main` branch and the `/ (root)` folder, then save.
-5. Wait for the Pages workflow to finish. The site will be published at `https://<user>.github.io/A-Rising-Tide-Raises-All-Boats/`.
+5. The site is at `https://metadata-team-member.github.io/A-Rising-Tide-Raises-All-Boats/`.
 
 ## Project structure
 
 ```
-index.html          Page structure, harbour graphic, and controls
-css/styles.css      Layout, colour, motion, and the reduced-motion rules
-js/simulation.js    Tide, boats, barriers, indicators, and the animation loop
-favicon.svg         Tab icon
-README.md           This file
+index.html       Storyboard page and harbour picture
+css/styles.css   Layout, colour, and motion
+js/story.js      Play, pause, chapters, and the tide
+favicon.svg      Tab icon
+README.md        This file
 ```
 
 ## Accessibility
 
-- Semantic regions, headings, and a skip link to the controls.
-- The conditions control is a native slider with a text value, keyboard nudges, and Page Up / Page Down jumps.
-- Show barriers is a labelled checkbox, presented as a switch, with an On / Off state that does not depend on colour alone.
-- The insight region is a polite live region. A visually hidden status line describes the tide and the barriers.
-- Focus styles are visible. Touch targets are at least 44px.
-- `prefers-reduced-motion` stops bobbing, wave scroll, flag motion, and smooth scrolling. The tide still changes the scene.
-- Indicators use both a bar and a word (Quiet, Limited, Building, Strong, Widespread).
+- The story starts paused, so nothing moves until Play.
+- Play and chapter buttons are real buttons. The progress indicator exposes its value.
+- Chapter changes are announced in a polite live region.
+- Visible focus styles. Touch targets are at least 44px.
+- `prefers-reduced-motion` stops bobbing, wave scroll, and animated transitions. The chapters and the tide still change, so the lesson can be followed without motion.
 
 ## Licence
 
-Use and adapt the simulation freely for explanation and teaching. Do not present the indicators as measured data.
+Use and adapt the storyboard freely for explanation and teaching. Do not present it as measured data.
