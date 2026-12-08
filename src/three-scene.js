@@ -16,7 +16,7 @@ const RIM = BASE + HEIGHT;
 const X = (x) => (x - 2.5) * CELL;
 const Y = (y) => BASE + y * HEIGHT;
 const TRAY = { x: X(LEAK_AT.x) + 0.06, z: FRONT + 0.36 };
-const BOAT_SCALE = 1.3;
+const BOAT_SCALE = 1.5;
 
 export function webglAvailable() {
   try {
@@ -767,7 +767,7 @@ export async function createThreeScene({ canvas, overlay, reducedMotion }) {
         r.visible = ringOn > 0.01;
         if (!r.visible) return;
         const phase = fract(t * 0.55 + k * 0.5);
-        r.position.set(X(i + 0.5), boats[i].position.y + 0.55, 0.1);
+        r.position.set(X(i + 0.5), boats[i].position.y + 0.63, 0.1);
         r.scale.setScalar(0.05 + phase * 0.32);
         r.material.opacity = ringOn * (1 - phase) * 0.9;
       });
@@ -776,8 +776,8 @@ export async function createThreeScene({ canvas, overlay, reducedMotion }) {
     ropes.forEach((r, i) => {
       r.visible = state.agree > 0.01;
       if (!r.visible) return;
-      const a = v3(X(i + 0.5), boats[i].position.y + 0.56, 0.02);
-      const bb = v3(X(i + 1.5), boats[i + 1].position.y + 0.56, 0.02);
+      const a = v3(X(i + 0.5), boats[i].position.y + 0.64, 0.02);
+      const bb = v3(X(i + 1.5), boats[i + 1].position.y + 0.64, 0.02);
       r.position.copy(a).add(bb).multiplyScalar(0.5);
       r.scale.set(1, a.distanceTo(bb), 1);
       r.quaternion.setFromUnitVectors(v3(0, 1, 0), bb.clone().sub(a).normalize());

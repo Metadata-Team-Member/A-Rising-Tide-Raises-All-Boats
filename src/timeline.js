@@ -50,9 +50,9 @@ const lifted = pose({ pour: 5, away: 0, talk: 1, agree: 1, crew: 1, share: 1, po
 const exited = pose({ pour: 5, away: 1, talk: 1, agree: 1, crew: 1, share: 1, pour2: 5 });
 
 const OPENING = [
-  { id: "table", title: "Silos", caption: "Five groups share one table, but walls keep them siloed. Each boat can only rise on the resources that reach it.", duration: 5000, from: pose(), to: pose() },
-  { id: "round", title: "First pour", caption: "The same resources are poured for every group. Where access is open, the boat rises. The leak drains away, the narrow neck lets only a trickle through, and the cover turns the pour away.", duration: 13000, from: pose(), to: poured },
-  { id: "gap", title: "The gap", caption: "Same resources. The difference is access. Three blockers keep three boats low.", duration: 4500, from: poured, to: gone },
+  { id: "table", title: "Silos", caption: "Five groups share one table, but walls keep them apart. A boat only rises on the resources that reach it.", duration: 5000, from: pose(), to: pose() },
+  { id: "round", title: "First pour", caption: "The same amount is poured for every group. Where access is open, the boat rises. The leak loses it on the way, the narrow neck lets only a trickle through, and the cover turns it away.", duration: 13000, from: pose(), to: poured },
+  { id: "gap", title: "The gap", key: "Same resources. Unequal access.", caption: "A leak, a narrow neck and a cover keep three boats low.", duration: 4500, from: poured, to: gone },
 ];
 
 const CLEAR_FIRST = OPENING.concat([
@@ -63,12 +63,12 @@ const CLEAR_FIRST = OPENING.concat([
   { id: "return", title: "Home", rush: true, caption: "With the blockers gone, the crews swim and fly back to their own boats. Where the walls stood, the waters rush in and clash together.", duration: 6500, from: worked, to: home },
   { id: "share", title: "Share", caption: "The two higher levels share what they have with the others, until everyone meets on one level.", duration: 7000, from: home, to: shared },
   { id: "again", title: "Pour again", caption: "The same resources come around again. This time nothing blocks them, and every boat rises together.", duration: 10000, from: ready, to: lifted },
-  { id: "lesson", title: "Lesson", caption: "A rising tide raises all boats when the blockers are cleared first. Then what is added reaches everyone at the same time.", duration: 7000, from: lifted, to: exited },
+  { id: "lesson", title: "Lesson", key: "Clear the blockers first, then every boat rises.", caption: "A rising tide raises all boats once nothing blocks the way. What is added then reaches everyone at the same time.", duration: 7000, from: lifted, to: exited },
 ]);
 
 const POUR_MORE = OPENING.concat([
   { id: "more", title: "Pour more", caption: "This time nobody clears anything. More resources are poured in, and the same blockers catch them again.", duration: 13000, from: pose({ pour: 5, away: 0 }), to: pose({ pour: 5, away: 0, pour2: 5 }) },
-  { id: "wider", title: "Still behind", caption: "Twice the resources, and three boats are still behind. The open containers fill to the rim and spill over, while the blocked ones only get what their blockers let through. Clear the blockers first.", duration: 8000, from: pose({ pour: 5, away: 0, pour2: 5 }), to: pose({ pour: 5, away: 1, pour2: 5 }) },
+  { id: "wider", title: "Still behind", key: "More resources do not fix blocked access.", caption: "Twice the resources, and three boats are still behind. The open containers spill over while the blocked ones only get what gets through.", duration: 8000, from: pose({ pour: 5, away: 0, pour2: 5 }), to: pose({ pour: 5, away: 1, pour2: 5 }) },
 ]);
 
 export function chaptersFor(mode) {

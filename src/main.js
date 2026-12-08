@@ -11,6 +11,9 @@ const player = createPlayer(params.get("mode") === "more" ? "more" : "clear");
 if (params.has("t")) player.seek(Number(params.get("t")) * 1000 || 0);
 
 const cap = $("cap");
+const capKey = $("cap-key");
+const capText = $("cap-text");
+const other = $("other");
 const desc = $("scene-desc");
 const seek = $("seek");
 const time = $("time");
@@ -52,7 +55,9 @@ function updateUi(state) {
   const chapters = chaptersFor(player.mode);
   if (capId !== player.mode + state.chapter.id) {
     capId = player.mode + state.chapter.id;
-    cap.textContent = state.chapter.caption;
+    capKey.textContent = state.chapter.key || "";
+    capKey.hidden = !state.chapter.key;
+    capText.textContent = state.chapter.caption;
     if (!reduced) {
       cap.classList.remove("in");
       void cap.offsetWidth;
@@ -65,6 +70,11 @@ function updateUi(state) {
     const active = chips.querySelector('[aria-current="step"]');
     if (active && active.scrollIntoView && chips.scrollWidth > chips.clientWidth) active.scrollIntoView({ block: "nearest", inline: "center" });
   }
+  // At the very end of each story, offer the other one, quietly, in the caption.
+  const last = state.chapterIndex === chapters.length - 1;
+  const want = last ? (player.mode === "clear" ? "See what happens if we just pour more" : "See what happens if we clear the blockers first") : "";
+  if (other.textContent !== want) other.textContent = want;
+  other.hidden = !want;
   const text = describe(state);
   if (text !== descText) {
     descText = text;
@@ -118,6 +128,16 @@ $("restart").addEventListener("click", () => {
 seek.addEventListener("input", () => {
   player.seek(Number(seek.value));
   draw();
+});
+other.addEventListener("click", () => {
+  const next = player.mode === "clear" ? "more" : "clear";
+  const radio = document.querySelector(`input[name="mode"][value="${next}"]`);
+  radio.checked = true;
+  player.setMode(next);
+  player.playing = true;
+  capId = "";
+  buildChips();
+  kick();
 });
 document.querySelectorAll('input[name="mode"]').forEach((radio) => {
   if (radio.value === player.mode) radio.checked = true;

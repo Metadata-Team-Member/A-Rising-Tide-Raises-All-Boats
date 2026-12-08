@@ -59,7 +59,13 @@ h1 { margin: 0; font-size: clamp(1.6rem, 3vw, 2.3rem); font-weight: 680; letter-
 .tag.agree { font-size: 14px; border: 2px solid #fff; padding: 5px 12px; }
 
 .caption { padding: 12px 16px 14px; background: #0e1829; border-top: 1px solid var(--line); }
-.cap { margin: 0; min-height: 2.9em; font-size: 1.05rem; line-height: 1.45; }
+.cap { margin: 0; min-height: 3.3em; font-size: 1.05rem; line-height: 1.45; }
+.cap .key { display: block; margin-bottom: 2px; font-size: 1.2em; font-weight: 750; letter-spacing: -0.005em; color: #fff; }
+.cap .key[hidden] { display: none; }
+.other { margin-top: 8px; padding: 8px 14px; min-height: 40px; border-radius: 999px; border: 1.5px solid #5a7099; background: transparent; color: var(--text); font-size: .92rem; font-weight: 650; }
+.other::after { content: " \2192"; }
+.other:hover { background: #1a2c49; }
+.other[hidden] { display: none; }
 .cap.in { animation: caption-in .6s ease; }
 @keyframes caption-in { from { opacity: .15; } to { opacity: 1; } }
 
@@ -116,7 +122,7 @@ kbd { font: inherit; font-size: .82rem; padding: 1px 6px; border: 1px solid #5a7
   .tag .icon { width: 12px; height: 12px; }
   .tag.place { flex-direction: column; gap: 1px; font-size: 10.5px; }
   .tag.agree { font-size: 12px; padding: 3px 8px; white-space: normal; max-width: 70vw; text-align: center; }
-  .cap { font-size: 1rem; min-height: 4.4em; }
+  .cap { font-size: 1rem; min-height: 5.2em; }
   .caption { padding: 10px 12px 12px; }
   .playback { gap: 8px; }
   .btn { padding: 8px 14px; }
@@ -126,6 +132,12 @@ kbd { font: inherit; font-size: .82rem; padding: 1px 6px; border: 1px solid #5a7
   .chapters ol { flex-wrap: nowrap; overflow-x: auto; padding-bottom: 6px; scroll-snap-type: x proximity; }
   .chapters li { flex: none; scroll-snap-align: center; }
   .mode { padding: 8px 10px; }
+}
+/* A phone held sideways is wide but short: give the group names the compact stacked style. */
+@media (max-height: 520px) and (orientation: landscape) {
+  .tag.place { flex-direction: column; gap: 1px; font-size: 10.5px; }
+  .tag .icon { width: 12px; height: 12px; }
+  .viewport { aspect-ratio: 16 / 7.4; max-height: 74vh; }
 }
 @media (prefers-reduced-motion: reduce) {
   .cap.in, .ping-ring, .flame, .pour-stream { animation: none; }
