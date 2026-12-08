@@ -63,8 +63,8 @@ npm run models       # rebuild assets/models/*.glb with Blender 4.5 (see below)
 | --- | --- |
 | `jug.glb` | Ceramic pitcher with spout, handle and a teal band. Pivot at the spout tip; the `Pour` clip tilts it 82°. |
 | `tank.glb` | One long glass tank with a rim, corner posts, level ticks and divider slots. |
-| `divider.glb` | A wall panel with brick courses and bolts. It sinks into its slot when taken down. |
-| `leak.glb` | Black and white hazard stripes, a crack and a hole; the bolted, cross-braced `Patch` appears when it is fixed. |
+| `divider.glb` | A stone wall built from 21 irregular `Chunk_r_c` pieces over a dark `WallCore`, with a `Cap`. Cracks open between the chunks as the divers chip, then the chunks tumble into low rubble on the tank floor. |
+| `leak.glb` | A white spider `Crack` in the front glass (bright lines over dark shadow lines) and the round, riveted `Seal` that the diver presses on from the left; the crack closes as the seal goes on. |
 | `neck.glb` | An amber plate with dark chevrons and an hourglass funnel. |
 | `lid.glb` | A light lid with a dark crosshatch grid and a handle. |
 | `tray.glb` | Catches what drains through the leak. |
@@ -75,7 +75,7 @@ npm run models       # rebuild assets/models/*.glb with Blender 4.5 (see below)
 
 ## Accessibility
 
-- Colour is never the only cue. Each blocker has its own shape, pattern and a text label that changes to "Patched" or "Lifted away" with a tick. Each boat has its own silhouette and emblem, repeated next to its group's name.
+- Colour is never the only cue. Each blocker has its own shape, pattern and a text label that changes to "Repaired" or "Lifted away" with a tick. Each boat has its own silhouette and emblem, repeated next to its group's name.
 - The story starts paused. Play, Restart and the chapter chips are real buttons; the current chapter is marked with `aria-current`, a filled chip and an underline.
 - The progress bar is a native slider you can click, drag or use from the keyboard, and it announces the chapter and time.
 - The caption is announced as it changes, and a text description of the scene (levels, walls and each blocker's state) updates with it.

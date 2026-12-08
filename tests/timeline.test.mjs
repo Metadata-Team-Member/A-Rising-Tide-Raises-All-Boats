@@ -1,6 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { sceneAt, storyLength, chaptersFor, chapterStarts, levelsFor, atTime, EVEN, MODES, PLACES, describe } from "../src/timeline.js";
+import * as T from "../src/timeline.js";
 
 test("every frame is a pure function of time (seeking is deterministic)", () => {
   for (const mode of MODES) {
@@ -123,4 +124,48 @@ test("the jug rides above the blockers while it pours onto them", () => {
   assert.ok(neckJug.y > openJug.y + 0.08, "higher over the neck");
   assert.ok(lidJug.y >= openJug.y);
   assert.ok(neckJug.tilt > 0.5, "tipped while pouring");
+});
+
+test("the water surface is continuous across the tank and from frame to frame", () => {
+  const { surfaceAt } = T;
+  const total = T.storyLength("clear");
+  let prev = null;
+  for (let ms = 0; ms <= total; ms += 40) {
+    const s = T.sceneAt(ms, "clear");
+    const prof = [];
+    for (let k = 0; k <= 500; k++) prof.push(surfaceAt(k / 100, s.levels, s.water.widths, s.water.bumps));
+    if (s.walls.crumble > 0.6) {
+      // Once the walls are mostly down, no seam: neighbouring samples stay close.
+      for (let k = 1; k < prof.length; k++) assert.ok(Math.abs(prof[k] - prof[k - 1]) < 0.02, `seam at x=${k / 100}, ${ms}ms`);
+    }
+    if (prev) for (let k = 0; k < prof.length; k += 25) assert.ok(Math.abs(prof[k] - prev[k]) < 0.045, `jump at ${ms}ms x=${k / 100}`);
+    prev = prof;
+  }
+});
+
+test("divers chip until the walls crack through, then the walls crumble and the crews swim home", () => {
+  const total = T.storyLength("clear");
+  let crackedAt = null;
+  let crumbledAt = null;
+  for (let ms = 0; ms <= total; ms += 50) {
+    const s = T.sceneAt(ms, "clear");
+    if (crackedAt === null && s.walls.crack >= 1) crackedAt = ms;
+    if (crumbledAt === null && s.walls.crumble >= 1) crumbledAt = ms;
+    assert.ok(s.walls.crumble === 0 || s.walls.crack >= 0.99, "nothing crumbles before it has cracked");
+    for (const c of s.crew) if (c.kind === "wall" && s.walls.crack >= 1) assert.equal(c.working, false);
+    if (s.water.bumps.length) assert.equal(s.crewPhase, "back", "the waters clash while the crews swim back");
+  }
+  assert.ok(crackedAt !== null && crumbledAt !== null && crackedAt < crumbledAt);
+  const home = T.sceneAt(T.chapterStarts("clear")[T.chaptersFor("clear").findIndex((c) => c.id === "return")] + 2000, "clear");
+  assert.ok(home.water.bumps.some((b) => b.a > 0.03), "a visible surge while the crews swim back");
+  const more = T.sceneAt(T.storyLength("more") - 1, "more");
+  assert.equal(more.walls.crumble, 0);
+});
+
+test("the leak diver repairs the crack from the left", () => {
+  const work = T.chapterStarts("clear")[T.chaptersFor("clear").findIndex((c) => c.id === "work")];
+  const s = T.sceneAt(work + 3000, "clear");
+  const diver = s.crew.find((c) => c.kind === "leak");
+  assert.ok(diver.x < T.LEAK_AT.x - 0.1);
+  assert.equal(diver.face, 1);
 });
