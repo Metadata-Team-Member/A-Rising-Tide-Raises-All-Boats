@@ -174,7 +174,7 @@
   function render() {
     var now = atTime(elapsed);
     var scene = now.scene;
-    var open = smooth(scene.pick);
+    var open = smooth(Math.max(0, (scene.pick - 0.38) / 0.62));
     var levels = [0, 1, 2, 3, 4].map(function (index) { return waterLevel(index, scene); });
     var spread = Math.max.apply(null, levels) - Math.min.apply(null, levels);
     var one = spread < 0.045 && scene.share > 0.92;
@@ -226,7 +226,8 @@
     function gone(t) { var u = Math.min(1, Math.max(0, t) / 0.4); return u * u * (3 - 2 * u); }
     var patchGo = gone(scene.patch);
     patchDiver.setAttribute("opacity", scene.patch > 0.02 ? Math.min(1, scene.patch * 3) * (1 - scene.pick) : 0);
-    patchDiver.setAttribute("transform", "translate(" + (CENTERS[2] + (CENTERS[0] + 42 - CENTERS[2]) * patchGo) + " " + (surfaceY(levels[2]) + 8 + (BOTTOM - 36 - (surfaceY(levels[2]) + 8)) * patchGo) + ") scale(-1 1)");
+    var patchFace = scene.patch > 0.45 ? 1 : -1;
+    patchDiver.setAttribute("transform", "translate(" + (CENTERS[2] + (CENTERS[0] + 42 - CENTERS[2]) * patchGo) + " " + (surfaceY(levels[2]) + 8 + (BOTTOM - 36 - (surfaceY(levels[2]) + 8)) * patchGo) + ") scale(" + patchFace + " 1)");
     pickDivers.forEach(function (diverNode, index) {
       var fromBoat = index < 2 ? 2 : 4;
       var travel = gone(scene.pick);
