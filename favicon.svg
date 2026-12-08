@@ -1,8 +1,7 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32" role="img" aria-label="A Rising Tide Raises All Boats">
-  <rect width="32" height="32" rx="6" fill="#0c2430"/>
-  <circle cx="24" cy="7.5" r="3" fill="#e8b15a"/>
-  <path d="M0 22h32v10H0z" fill="#1a7a8c"/>
-  <path d="M0 20.6c5.2 2.6 8.2-2.4 13.2 0s8 2.6 13.2 0 5.6-2.2 5.6-.2v3.2H0z" fill="#f4f7f5"/>
-  <path d="M6 19.8h20l-3.1 4.4H9.1z" fill="#e4d2b0"/>
-  <path d="M16 6.2 22.8 18.6H9.2z" fill="#f4f7f5"/>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32">
+  <rect width="32" height="32" rx="8" fill="#0a111d"/>
+  <rect x="7" y="8" width="18" height="16" rx="4" fill="none" stroke="#7aa7ff" stroke-width="2"/>
+  <rect x="9" y="16" width="14" height="6" fill="#14606c"/>
+  <rect x="9" y="15" width="14" height="2" fill="#4fd1c5"/>
+  <path d="M12 15 L14 18 H18 L20 15 Z" fill="#e6eefb"/>
 </svg>
