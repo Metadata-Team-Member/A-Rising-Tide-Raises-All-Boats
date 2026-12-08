@@ -1,224 +1,249 @@
 (function () {
   "use strict";
-  const PLACES = [
-    { id: "individuals", label: "Individuals", keeps: 0.26, issue: "Leaks" },
-    { id: "families", label: "Families", keeps: 0.4, issue: "Narrow neck" },
+  var PLACES = [
+    { id: "individuals", label: "Individuals", keeps: 0.22, issue: "Leaks" },
+    { id: "families", label: "Families", keeps: 0.38, issue: "Narrow neck" },
     { id: "teams", label: "Teams", keeps: 0.96, issue: null },
-    { id: "communities", label: "Communities", keeps: 0.46, issue: "Covered" },
+    { id: "communities", label: "Communities", keeps: 0.42, issue: "Covered" },
     { id: "services", label: "Services", keeps: 0.94, issue: null },
   ];
-  const XS = [120, 320, 520, 720, 920];
-  const frame = (pour, connected, emphasis) => ({ pour, connected, emphasis });
-  const CHAPTERS = [
-    { id: "table", act: "setting", actLabel: "The table", title: "Five containers", caption: "Five groups share one table. Each has its own container, and a small boat sitting in it. Nothing has been added yet, so every boat is low.", duration: 7000, from: frame(0, 0, "none"), to: frame(0, 0, "none") },
-    { id: "round", act: "without", actLabel: "Separate improvements", title: "The same resources, one by one", caption: "A jug goes around the table and pours the same resources into every container. Open containers fill, and those boats rise. A leak, a narrow neck and a cover mean the other three keep much less — even though they were served the same.", duration: 16000, from: frame(0, 0, "open"), to: frame(5, 0, "open") },
-    { id: "gap", act: "without", actLabel: "Separate improvements", title: "The difference", caption: "Teams and services are up. Individuals, families and communities are still low. Adding resources one container at a time did not lift everyone.", duration: 8000, from: frame(5, 0, "held"), to: frame(5, 0, "held") },
-    { id: "idea", act: "with", actLabel: "One shared improvement", title: "Join the table", caption: "Then the idea: stop improving each container on its own. Close the leak, take the cover off, open the neck, and join the containers. The resources already on the table can reach every boat.", duration: 12000, from: frame(5, 0, "held"), to: frame(5, 1, "held") },
-    { id: "together", act: "with", actLabel: "One shared improvement", title: "Coming together", caption: "The levels meet. The boats that were stuck rise to the others. It was not a bigger jug. It was making what had already been added work for the whole table.", duration: 8000, from: frame(5, 1, "all"), to: frame(5, 1, "all") },
-    { id: "lesson", act: "lesson", actLabel: "The lesson", title: "What to remember", caption: "A rising tide raises every boat only when each boat can use it. Separate improvements leave gaps. A shared improvement brings the table together.", duration: 8000, from: frame(5, 1, "all"), to: frame(5, 1, "all") },
+  var LEFT = 86, RIGHT = 954, TOP = 150, BOTTOM = 372;
+  var CELL = (RIGHT - LEFT) / PLACES.length;
+  var CENTERS = PLACES.map(function (_, i) { return LEFT + CELL * i + CELL / 2; });
+  function frame(pour, connected) { return { pour: pour, connected: connected }; }
+  var CHAPTERS = [
+    { id: "table", caption: "Five groups share a table, but not a container. Each boat can only rise on what its own container holds.", duration: 5500, from: frame(0, 0), to: frame(0, 0) },
+    { id: "round", caption: "The same resources are poured into each container. Open ones fill. A leak, a narrow neck and a cover leave the others low.", duration: 14000, from: frame(0, 0), to: frame(5, 0) },
+    { id: "gap", caption: "Same pour. Different levels. Nothing can cross the walls, so some boats stay low.", duration: 5500, from: frame(5, 0), to: frame(5, 0) },
+    { id: "idea", caption: "The containers are joined. The walls between them come down, and the resources already on the table move to every boat.", duration: 18000, from: frame(5, 0), to: frame(5, 1) },
+    { id: "together", caption: "One shared level. The boats that were stuck rise, because the containers now hold the resources together.", duration: 7000, from: frame(5, 1), to: frame(5, 1) },
+    { id: "lesson", caption: "A rising tide raises all boats when what is added can reach every boat. Joining the containers is what makes that possible.", duration: 8000, from: frame(5, 1), to: frame(5, 1) },
   ];
-  const LESSON = "Separate improvements leave some boats low. A shared improvement lets the resources already on the table raise every one of them.";
-
+  var STORY_MS = CHAPTERS.reduce(function (sum, chapter) { return sum + chapter.duration; }, 0);
   function smooth(progress) {
-    const t = Math.min(1, Math.max(0, progress));
+    var t = Math.min(1, Math.max(0, progress));
     return t * t * (3 - 2 * t);
   }
   function frameAt(chapter, progress) {
-    const t = smooth(progress);
+    var linear = Math.min(1, Math.max(0, progress));
+    var pourT = chapter.from.pour === chapter.to.pour ? linear : smooth(linear);
     return {
-      pour: chapter.from.pour + (chapter.to.pour - chapter.from.pour) * t,
-      connected: chapter.from.connected + (chapter.to.connected - chapter.from.connected) * t,
-      emphasis: chapter.to.emphasis,
+      pour: chapter.from.pour + (chapter.to.pour - chapter.from.pour) * pourT,
+      connected: chapter.from.connected + (chapter.to.connected - chapter.from.connected) * linear,
     };
   }
+  function dividerOpen(connected) { return smooth(connected / 0.36); }
   function waterLevel(index, scene) {
-    const poured = Math.min(1, Math.max(0, scene.pour - index));
-    const alone = 0.08 + poured * PLACES[index].keeps * 0.9;
-    return alone * (1 - scene.connected) + 0.86 * scene.connected;
+    var poured = Math.min(1, Math.max(0, scene.pour - index));
+    var alone = 0.07 + poured * PLACES[index].keeps * 0.9;
+    return alone + (0.84 - alone) * smooth((scene.connected - 0.36) / 0.64);
+  }
+  function surfaceY(level) { return BOTTOM - 8 - Math.max(12, level * (BOTTOM - TOP - 28)); }
+  function atTime(ms) {
+    var t = Math.min(STORY_MS, Math.max(0, ms));
+    var acc = 0;
+    for (var i = 0; i < CHAPTERS.length; i++) {
+      var chapter = CHAPTERS[i];
+      if (t <= acc + chapter.duration || i === CHAPTERS.length - 1) {
+        return { scene: frameAt(chapter, (t - acc) / chapter.duration), chapter: chapter, percent: (t / STORY_MS) * 100 };
+      }
+      acc += chapter.duration;
+    }
   }
   function jugState(pour) {
-    if (pour >= PLACES.length) return { x: XS[XS.length - 1], pouring: false, index: XS.length - 1 };
-    const index = Math.min(XS.length - 1, Math.floor(pour));
-    const frac = pour - Math.floor(pour);
-    const pouring = frac >= 0.22 && frac <= 0.8;
-    let x = XS[index];
-    if (frac < 0.22 && index > 0) x = XS[index - 1] + (XS[index] - XS[index - 1]) * (frac / 0.22);
-    return { x, pouring, index };
-  }
-  function lit(issue, emphasis) {
-    if (emphasis === "all") return true;
-    if (emphasis === "held") return issue !== null;
-    if (emphasis === "open") return issue === null;
-    return false;
+    if (pour >= PLACES.length) return { x: CENTERS[4], stream: 0, index: 4 };
+    var index = Math.min(4, Math.floor(pour));
+    var frac = pour - Math.floor(pour);
+    var x = CENTERS[index];
+    if (frac < 0.2 && index > 0) x = CENTERS[index - 1] + (CENTERS[index] - CENTERS[index - 1]) * (frac / 0.2);
+    var stream = 0;
+    if (frac >= 0.2 && frac <= 0.82) stream = Math.min((frac - 0.2) / 0.08, (0.82 - frac) / 0.1, 1);
+    return { x: x, stream: stream, index: index };
   }
 
-  const svg = document.getElementById("scene");
-  const NS = "http://www.w3.org/2000/svg";
+  var NS = "http://www.w3.org/2000/svg";
+  var svg = document.getElementById("scene");
   function el(name, attrs) {
-    const node = document.createElementNS(NS, name);
-    Object.entries(attrs).forEach(([key, value]) => node.setAttribute(key, value));
+    var node = document.createElementNS(NS, name);
+    Object.keys(attrs).forEach(function (key) { node.setAttribute(key, attrs[key]); });
     return node;
   }
-  svg.appendChild(el("rect", { width: "1040", height: "560", fill: "#0a1320" }));
-  svg.appendChild(el("ellipse", { cx: "520", cy: "430", rx: "470", ry: "36", fill: "#15233a" }));
-  svg.appendChild(el("rect", { x: "60", y: "392", width: "920", height: "28", rx: "8", fill: "#1c3050" }));
-  svg.appendChild(el("rect", { x: "90", y: "418", width: "18", height: "70", rx: "4", fill: "#101c30" }));
-  svg.appendChild(el("rect", { x: "932", y: "418", width: "18", height: "70", rx: "4", fill: "#101c30" }));
-  const channel = el("g", { opacity: "0" });
-  channel.appendChild(el("rect", { x: "78", y: "198", width: "884", height: "18", rx: "9", fill: "#1a6d78" }));
-  channel.appendChild(el("rect", { x: "86", y: "202", width: "868", height: "10", rx: "5", fill: "#4fd1c5", opacity: "0.9" }));
-  svg.appendChild(channel);
+  svg.appendChild(el("rect", { width: 1040, height: 500, fill: "#0a1320" }));
+  svg.appendChild(el("ellipse", { cx: 520, cy: 400, rx: 460, ry: 28, fill: "#15233a" }));
+  svg.appendChild(el("rect", { x: 70, y: 368, width: 900, height: 22, rx: 6, fill: "#1c3050" }));
+  svg.appendChild(el("rect", { x: 108, y: 388, width: 16, height: 52, rx: 3, fill: "#101c30" }));
+  svg.appendChild(el("rect", { x: 916, y: 388, width: 16, height: 52, rx: 3, fill: "#101c30" }));
 
-  const nodes = PLACES.map((place, index) => {
-    const x = XS[index];
-    const g = el("g", {});
-    const ring = el("rect", { x: x - 70, y: 152, width: 140, height: 250, rx: 28, fill: "none", stroke: "#f5b94a", "stroke-width": 3, opacity: 0 });
-    const clip = el("clipPath", { id: "clip-" + place.id });
-    clip.appendChild(el("rect", { x: x - 48, y: 176, width: 96, height: 208, rx: 16 }));
-    const defs = el("defs", {});
-    defs.appendChild(clip);
-    const glass = el("rect", { x: x - 52, y: 168, width: 104, height: 224, rx: 22, fill: "#0e1c30", stroke: "#7aa7ff", "stroke-width": 2.5 });
-    const water = el("rect", { x: x - 48, y: 360, width: 96, height: 20, fill: "#14606c", "clip-path": "url(#clip-" + place.id + ")" });
-    const skin = el("rect", { x: x - 48, y: 360, width: 96, height: 8, fill: "#4fd1c5", "clip-path": "url(#clip-" + place.id + ")" });
-    const boat = el("g", {});
-    boat.innerHTML = '<path d="M-18 0 L-12 10 H12 L18 0 Z" fill="#e6eefb"/><path d="M0 0 V-16" stroke="#7aa7ff" stroke-width="2"/><path d="M0 -14 L11 -6 L0 -6 Z" fill="#4fd1c5"/>';
-    const leak = el("g", {});
-    leak.innerHTML = '<circle cx="' + (x + 36) + '" cy="364" r="5" fill="#0a1320"/><circle cx="' + (x + 48) + '" cy="384" r="3" fill="#4fd1c5"/><circle cx="' + (x + 54) + '" cy="402" r="2.4" fill="#4fd1c5" opacity="0.55"/>';
-    const neck = el("path", { d: "M" + (x - 22) + " 196 L" + (x - 8) + " 176 H" + (x + 8) + " L" + (x + 22) + " 196", fill: "none", stroke: "#f5b94a", "stroke-width": 3 });
-    const lid = el("ellipse", { cx: x, cy: 174, rx: 46, ry: 10, fill: "#243656", stroke: "#f5b94a", "stroke-width": 2 });
-    const name = el("text", { x: x, y: 456, "text-anchor": "middle", fill: "#e6eefb", "font-size": 15, "font-weight": 700 });
-    name.textContent = place.label;
-    const tag = el("text", { x: x, y: 478, "text-anchor": "middle", "font-size": 12, "font-weight": 650 });
-    const stream = el("path", { d: "M" + (x - 8) + " 118 Q" + x + " 150 " + (x + 4) + " 188", fill: "none", stroke: "#4fd1c5", "stroke-width": 4, "stroke-linecap": "round", opacity: 0 });
-    [defs, ring, glass, water, skin, boat, leak, neck, lid, stream, name, tag].forEach((node) => g.appendChild(node));
-    svg.appendChild(g);
-    return { place, water, skin, boat, leak, neck, lid, tag, ring, stream };
+  var columns = PLACES.map(function (_, index) {
+    var x = LEFT + CELL * index + 8;
+    var body = el("rect", { x: x, y: 300, width: CELL - 16, height: 70, fill: "#14606c" });
+    var skin = el("rect", { x: x, y: 300, width: CELL - 16, height: 7, fill: "#4fd1c5" });
+    svg.appendChild(body); svg.appendChild(skin);
+    return { body: body, skin: skin };
   });
-
-  const jug = el("g", {});
-  jug.innerHTML = '<rect x="-16" y="-28" width="32" height="40" rx="8" fill="#15233a" stroke="#4fd1c5" stroke-width="2.5"/><path d="M16 -8 H30" stroke="#4fd1c5" stroke-width="4" stroke-linecap="round"/><rect x="-8" y="-36" width="16" height="8" rx="2" fill="#7aa7ff"/>';
+  var joined = el("g", {});
+  var joinedBody = el("rect", { x: LEFT + 14, y: 200, width: RIGHT - LEFT - 28, height: 160, fill: "#14606c" });
+  var joinedSkin = el("rect", { x: LEFT + 14, y: 200, width: RIGHT - LEFT - 28, height: 8, fill: "#bff6f1" });
+  joined.appendChild(joinedBody); joined.appendChild(joinedSkin);
+  svg.appendChild(joined);
+  var spills = CENTERS.slice(0, -1).map(function () {
+    var path = el("path", { fill: "none", stroke: "#9af3ec", "stroke-width": 8, "stroke-linecap": "round" });
+    var dot = el("circle", { r: 4, fill: "#e8fffc", class: "flow-dot" });
+    var g = el("g", {});
+    g.appendChild(path); g.appendChild(dot);
+    svg.appendChild(g);
+    return { g: g, path: path, dot: dot };
+  });
+  var boats = CENTERS.map(function () {
+    var g = el("g", {});
+    g.appendChild(el("path", { d: "M-16 0 L-11 9 H11 L16 0 Z", fill: "#e6eefb" }));
+    g.appendChild(el("path", { d: "M0 0 V-14", stroke: "#7aa7ff", "stroke-width": 2 }));
+    g.appendChild(el("path", { d: "M0 -12 L10 -5 L0 -5 Z", fill: "#4fd1c5" }));
+    svg.appendChild(g);
+    return g;
+  });
+  var outer = [
+    el("rect", { x: LEFT, y: TOP, width: 12, height: BOTTOM - TOP, rx: 3, fill: "#0e1c30", stroke: "#7aa7ff", "stroke-width": 2 }),
+    el("rect", { x: RIGHT - 12, y: TOP, width: 12, height: BOTTOM - TOP, rx: 3, fill: "#0e1c30", stroke: "#7aa7ff", "stroke-width": 2 }),
+    el("rect", { x: LEFT, y: BOTTOM - 8, width: RIGHT - LEFT, height: 12, rx: 3, fill: "#0e1c30", stroke: "#7aa7ff", "stroke-width": 2 }),
+  ];
+  outer.forEach(function (node) { svg.appendChild(node); });
+  var walls = CENTERS.slice(0, -1).map(function (_, index) {
+    var node = el("rect", { x: LEFT + CELL * (index + 1) - 8, width: 16, rx: 2, fill: "#10233b", stroke: "#9ec0ff", "stroke-width": 2.5 });
+    svg.appendChild(node);
+    return node;
+  });
+  var issues = PLACES.map(function (place, index) {
+    var x = CENTERS[index];
+    var g = el("g", {});
+    if (place.issue === "Leaks") {
+      g.appendChild(el("circle", { cx: x + 46, cy: BOTTOM - 26, r: 5, fill: "#0a1320" }));
+      g.appendChild(el("circle", { cx: x + 62, cy: BOTTOM + 2, r: 3, fill: "#4fd1c5" }));
+      g.appendChild(el("circle", { cx: x + 70, cy: BOTTOM + 16, r: 2.2, fill: "#4fd1c5", opacity: 0.6 }));
+    } else if (place.issue === "Narrow neck") {
+      g.appendChild(el("path", { d: "M" + (x - 28) + " " + (TOP + 36) + " L" + (x - 10) + " " + (TOP + 4) + " H" + (x + 10) + " L" + (x + 28) + " " + (TOP + 36), fill: "none", stroke: "#f5b94a", "stroke-width": 3 }));
+    } else if (place.issue === "Covered") {
+      g.appendChild(el("ellipse", { cx: x, cy: TOP + 4, rx: 48, ry: 9, fill: "#243656", stroke: "#f5b94a", "stroke-width": 2 }));
+    }
+    svg.appendChild(g);
+    return g;
+  });
+  PLACES.forEach(function (place, index) {
+    var text = el("text", { x: CENTERS[index], y: 454, "text-anchor": "middle", fill: "#e6eefb", "font-size": 15, "font-weight": 650 });
+    text.textContent = place.label;
+    svg.appendChild(text);
+  });
+  var jug = el("g", {});
+  jug.appendChild(el("rect", { x: -15, y: -26, width: 30, height: 36, rx: 7, fill: "#15233a", stroke: "#4fd1c5", "stroke-width": 2.5 }));
+  jug.appendChild(el("path", { d: "M15 -6 H28", stroke: "#4fd1c5", "stroke-width": 4, "stroke-linecap": "round" }));
+  jug.appendChild(el("rect", { x: -7, y: -34, width: 14, height: 8, rx: 2, fill: "#7aa7ff" }));
+  var stream = el("path", { fill: "none", stroke: "#4fd1c5", "stroke-linecap": "round" });
+  svg.appendChild(stream);
   svg.appendChild(jug);
 
-  const $ = (id) => document.getElementById(id);
-  let index = 0;
-  let progress = 0;
-  let playing = false;
-  let finished = false;
-
-  function storyPercent() {
-    const total = CHAPTERS.reduce((sum, chapter) => sum + chapter.duration, 0);
-    const done = CHAPTERS.slice(0, index).reduce((sum, chapter) => sum + chapter.duration, 0);
-    return Math.min(100, ((done + CHAPTERS[index].duration * progress) / total) * 100);
-  }
+  var cap = document.getElementById("cap");
+  var elapsed = 0, playing = false, finished = false, capId = "";
 
   function render() {
-    const chapter = CHAPTERS[index];
-    const scene = frameAt(chapter, progress);
-    const jugNow = jugState(scene.pour);
-    channel.setAttribute("opacity", String(scene.connected));
-    jug.setAttribute("transform", "translate(" + jugNow.x + " 78)");
-    nodes.forEach((node, i) => {
-      const level = waterLevel(i, scene);
-      const waterH = Math.max(8, level * 208);
-      const waterY = 384 - waterH;
-      node.water.setAttribute("y", String(waterY));
-      node.water.setAttribute("height", String(waterH + 8));
-      node.skin.setAttribute("y", String(waterY));
-      node.boat.setAttribute("transform", "translate(" + XS[i] + " " + (waterY + 2) + ")");
-      const issue = node.place.issue;
-      node.leak.setAttribute("opacity", issue === "Leaks" ? String(1 - scene.connected) : "0");
-      node.neck.setAttribute("opacity", issue === "Narrow neck" ? String(1 - scene.connected * 0.85) : "0");
-      node.lid.setAttribute("opacity", issue === "Covered" ? String(1 - scene.connected) : "0");
-      node.ring.setAttribute("opacity", lit(issue, scene.emphasis) ? "1" : "0");
-      node.stream.setAttribute("opacity", jugNow.pouring && jugNow.index === i ? "1" : "0");
-      const joined = scene.connected > 0.55;
-      node.tag.textContent = joined ? "Joined" : issue || "Open";
-      node.tag.setAttribute("fill", joined || !issue ? "#5ad19a" : "#f5b94a");
+    var now = atTime(elapsed);
+    var scene = now.scene;
+    var open = dividerOpen(scene.connected);
+    var levels = PLACES.map(function (_, index) { return waterLevel(index, scene); });
+    var spread = Math.max.apply(null, levels) - Math.min.apply(null, levels);
+    var one = spread < 0.04 && open > 0.92;
+    var yShared = surfaceY(levels[0]);
+    columns.forEach(function (column, index) {
+      var y = surfaceY(levels[index]);
+      column.body.setAttribute("display", one ? "none" : "");
+      column.skin.setAttribute("display", one ? "none" : "");
+      column.body.setAttribute("y", y);
+      column.body.setAttribute("height", BOTTOM - y);
+      column.skin.setAttribute("y", y);
     });
-    const pct = storyPercent();
-    $("act-label").textContent = chapter.actLabel;
-    $("chapter-count").textContent = "Chapter " + (index + 1) + " of " + CHAPTERS.length;
-    $("cap-title").textContent = chapter.title;
-    $("cap-body").textContent = chapter.caption;
-    $("scrub").setAttribute("aria-valuenow", String(Math.round(pct)));
-    $("scrub-fill").style.width = pct + "%";
-    $("play-label").textContent = finished ? "Play again" : playing ? "Pause" : "Play";
-    $("play").setAttribute("aria-pressed", String(playing));
-    $("lesson").hidden = !finished;
-    document.querySelectorAll(".chapter").forEach((button, i) => {
-      button.classList.toggle("is-current", i === index);
-      button.classList.toggle("is-done", i < index);
-      if (i === index) button.setAttribute("aria-current", "step");
-      else button.removeAttribute("aria-current");
+    joined.setAttribute("display", one ? "" : "none");
+    joinedBody.setAttribute("y", yShared);
+    joinedBody.setAttribute("height", BOTTOM - yShared);
+    joinedSkin.setAttribute("y", yShared);
+    spills.forEach(function (spill, index) {
+      var left = levels[index], right = levels[index + 1];
+      var show = !one && open > 0.5 && Math.abs(left - right) > 0.06;
+      spill.g.setAttribute("opacity", show ? Math.min(1, (open - 0.5) * 2.2) : 0);
+      if (!show) return;
+      var boundary = LEFT + CELL * (index + 1);
+      var highLeft = left >= right;
+      var yHigh = surfaceY(Math.max(left, right));
+      var yLow = surfaceY(Math.min(left, right));
+      var xHigh = boundary + (highLeft ? -34 : 34);
+      var xLow = boundary + (highLeft ? 42 : -42);
+      spill.path.setAttribute("d", "M" + xHigh + " " + (yHigh + 12) + " C " + boundary + " " + (yHigh + 36) + ", " + boundary + " " + (yLow - 8) + ", " + xLow + " " + (yLow + 8));
+      spill.dot.setAttribute("cx", boundary);
+      spill.dot.setAttribute("cy", (yHigh + yLow) / 2 + 8);
+      spill.dot.setAttribute("class", "flow-dot" + (highLeft ? "" : " flow-left"));
     });
-    document.querySelector('[data-emphasis="open"]').classList.toggle("is-lit", scene.emphasis === "open");
-    document.querySelector('[data-emphasis="held"]').classList.toggle("is-lit", scene.emphasis === "held");
-    const status = chapter.actLabel + ". " + chapter.title + ". " + chapter.caption;
-    if ($("status").textContent !== status) $("status").textContent = status;
+    boats.forEach(function (boat, index) {
+      boat.setAttribute("transform", "translate(" + CENTERS[index] + " " + (surfaceY(levels[index]) + 1) + ")");
+    });
+    var sunk = TOP + (BOTTOM - TOP - 14) * open;
+    walls.forEach(function (wall) {
+      wall.setAttribute("display", open > 0.98 ? "none" : "");
+      wall.setAttribute("y", sunk);
+      wall.setAttribute("height", Math.max(0, BOTTOM - sunk));
+    });
+    issues.forEach(function (issue, index) {
+      var fade = PLACES[index].issue && open < 0.92 ? 1 - open : 0;
+      issue.setAttribute("opacity", fade);
+      if (PLACES[index].issue === "Covered") {
+        var lid = issue.querySelector("ellipse");
+        if (lid) lid.setAttribute("cy", TOP + 4 - open * 28);
+      }
+    });
+    var jugNow = jugState(scene.pour);
+    var jugOpacity = scene.pour >= PLACES.length ? 1 - Math.min(1, scene.connected / 0.3) : 1;
+    jug.setAttribute("opacity", jugOpacity);
+    jug.setAttribute("transform", "translate(" + jugNow.x + " 72)");
+    stream.setAttribute("opacity", jugNow.stream * jugOpacity);
+    stream.setAttribute("stroke-width", 3 + jugNow.stream);
+    stream.setAttribute("d", "M" + (jugNow.x + 22) + " 108 Q" + CENTERS[jugNow.index] + " 140 " + CENTERS[jugNow.index] + " 168");
+    if (capId !== now.chapter.id) {
+      capId = now.chapter.id;
+      cap.textContent = now.chapter.caption;
+      cap.style.animation = "none";
+      void cap.offsetWidth;
+      cap.style.animation = "";
+    }
+    document.getElementById("scrub").setAttribute("aria-valuenow", String(Math.round(now.percent)));
+    document.getElementById("scrub-fill").style.width = now.percent + "%";
+    document.getElementById("play-label").textContent = finished ? "Play again" : playing ? "Pause" : "Play";
+    document.getElementById("play").setAttribute("aria-pressed", String(playing));
   }
 
-  function jump(next, autoplay) {
-    index = Math.max(0, Math.min(CHAPTERS.length - 1, next));
-    progress = 0;
-    finished = false;
-    if (autoplay) playing = true;
+  function seek(ms) {
+    elapsed = Math.max(0, Math.min(STORY_MS, ms));
+    finished = elapsed >= STORY_MS;
+    if (finished) playing = false;
     render();
   }
   function toggle() {
-    if (finished || (index === CHAPTERS.length - 1 && progress >= 1)) {
-      jump(0, true);
-      return;
-    }
+    if (finished || elapsed >= STORY_MS) { seek(0); playing = true; render(); return; }
     playing = !playing;
     render();
   }
-
-  let last = performance.now();
-  function tick(now) {
-    const dt = Math.min(80, now - last);
-    last = now;
-    if (playing && !finished) {
-      progress += dt / CHAPTERS[index].duration;
-      if (progress >= 1) {
-        if (index >= CHAPTERS.length - 1) {
-          progress = 1;
-          playing = false;
-          finished = true;
-        } else {
-          index += 1;
-          progress = 0;
-        }
-      }
-      render();
-    }
-    requestAnimationFrame(tick);
-  }
-
-  const list = $("board");
-  CHAPTERS.forEach((chapter, i) => {
-    const item = document.createElement("li");
-    const button = document.createElement("button");
-    button.type = "button";
-    button.className = "chapter act-" + chapter.act;
-    button.innerHTML = '<span class="ch-act"></span><span class="ch-title"></span>';
-    button.querySelector(".ch-act").textContent = chapter.actLabel;
-    button.querySelector(".ch-title").textContent = i + 1 + ". " + chapter.title;
-    button.addEventListener("click", () => jump(i, true));
-    item.appendChild(button);
-    list.appendChild(item);
-  });
-
-  $("play").addEventListener("click", toggle);
-  $("restart").addEventListener("click", () => jump(0, true));
-  $("again").addEventListener("click", () => jump(0, true));
-  $("lesson-copy").textContent = LESSON;
-  document.addEventListener("keydown", (event) => {
-    const tag = event.target && event.target.tagName;
+  document.getElementById("play").addEventListener("click", toggle);
+  document.getElementById("restart").addEventListener("click", function () { seek(0); playing = true; render(); });
+  document.addEventListener("keydown", function (event) {
+    var tag = event.target && event.target.tagName;
     if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT" || tag === "BUTTON") return;
     if (event.key === " ") { event.preventDefault(); toggle(); }
-    else if (event.key === "ArrowRight") { event.preventDefault(); jump(index + 1, playing); }
-    else if (event.key === "ArrowLeft") { event.preventDefault(); jump(index - 1, playing); }
+    else if (event.key === "ArrowRight") { event.preventDefault(); seek(elapsed + 4000); }
+    else if (event.key === "ArrowLeft") { event.preventDefault(); seek(elapsed - 4000); }
   });
+  var last = performance.now();
+  function tick(now) {
+    var dt = Math.min(48, now - last);
+    last = now;
+    if (playing && !finished) seek(elapsed + dt);
+    requestAnimationFrame(tick);
+  }
   render();
   requestAnimationFrame(tick);
 })();

@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>A Rising Tide Raises All Boats</title>
-  <meta name="description" content="A one-minute story. One jug fills five containers. Then one shared improvement lets every boat rise.">
+  <meta name="description" content="Five separate containers. Then the walls come down, and every boat rises on one shared level.">
   <meta name="theme-color" content="#0a111d">
   <link rel="icon" href="favicon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="css/styles.css">
@@ -13,20 +13,16 @@
   <a class="skip" href="#controls">Skip to playback</a>
   <main class="exhibit">
     <header class="intro">
-      <p class="kicker">A one-minute story</p>
       <h1>A Rising Tide Raises All Boats</h1>
-      <p class="lede">Press play. Watch one jug add the same resources to every container. Then watch what changes when the improvement is shared.</p>
     </header>
-    <section id="harbour" class="stage" tabindex="-1" aria-labelledby="act-label">
-      <h2 id="act-label" class="stage-label">The table</h2>
-      <p id="chapter-count" class="stage-state" aria-hidden="true">Chapter 1 of 6</p>
-      <svg id="scene" class="table-scene" viewBox="0 0 1040 560" role="img" aria-labelledby="table-title table-desc">
+    <section class="stage" aria-labelledby="scene-title">
+      <h2 id="scene-title" class="sr-only">The table</h2>
+      <svg id="scene" viewBox="0 0 1040 500" role="img" aria-labelledby="table-title table-desc">
         <title id="table-title">Five containers on one table</title>
-        <desc id="table-desc">A jug adds the same resources to five containers. Some fill and their boats rise. Others leak, narrow or stay covered, until the containers are joined and every boat rises together.</desc>
+        <desc id="table-desc">The same resources are poured into five separate containers. Then the walls between them come down, the water joins, and every boat rises to one shared level.</desc>
       </svg>
-      <div class="caption">
-        <p id="cap-title" class="cap-title">Five containers</p>
-        <p id="cap-body" class="cap-body"></p>
+      <div class="caption" aria-live="polite">
+        <p id="cap" class="cap"></p>
       </div>
     </section>
     <div class="playback" id="controls">
@@ -34,28 +30,6 @@
       <button type="button" class="btn ghost" id="restart">Restart</button>
       <div class="scrub" id="scrub" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" aria-label="Story progress"><span class="scrub-fill" id="scrub-fill"></span></div>
     </div>
-    <p class="keys">Space plays and pauses. Left and right arrows move between chapters.</p>
-    <ol class="board" id="board" aria-label="Storyboard"></ol>
-    <div class="cast">
-      <p data-emphasis="open"><span>Fill on their own</span>Teams · Services</p>
-      <p data-emphasis="held"><span>Stay low until the table is joined</span>Individuals · Families · Communities</p>
-    </div>
-    <section class="lesson" id="lesson" hidden aria-labelledby="lesson-heading">
-      <h2 id="lesson-heading">The lesson</h2>
-      <p id="lesson-copy"></p>
-      <p class="sub">The jug did not get bigger. The containers were joined, so the same resources could reach every boat.</p>
-      <button type="button" class="btn primary" id="again">Play again</button>
-    </section>
-    <p id="status" class="sr-only" aria-live="polite"></p>
-    <details class="info">
-      <summary>What you are watching</summary>
-      <dl>
-        <div><dt>The containers</dt><dd>Each group, with its own boat. Some hold what they are given. Some leak, narrow or stay covered.</dd></div>
-        <div><dt>The jug</dt><dd>The same resources, added to one container at a time.</dd></div>
-        <div><dt>The gap</dt><dd>Open containers fill. The others stay low, even though they were served the same.</dd></div>
-        <div><dt>Joining the table</dt><dd>One shared improvement. The resources already poured can reach every boat.</dd></div>
-      </dl>
-    </details>
   </main>
   <script src="js/story.js"></script>
 </body>

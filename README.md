@@ -1,22 +1,20 @@
 # A Rising Tide Raises All Boats
 
-A one-minute storyboard. Press play and watch.
+A short story you watch, not a dashboard.
 
-Five groups sit at one table. Each has a container, and a small boat in it. A jug goes around and adds the same resources to every container.
+Five groups sit at one table. Each has its own container, and a boat in it. The same resources are poured into every container. Open containers fill. A leak, a narrow neck and a cover leave the others low, because nothing can cross the walls.
 
-- Open containers fill. Those boats rise.
-- A leak, a narrow neck and a cover mean three containers stay low, even though they were served the same.
-- Then one shared improvement joins the containers. The jug does not get bigger. The resources already on the table reach every boat, and the levels come together.
+Then the containers are joined. The walls between them come down. The jug does not get bigger. The resources already on the table move across, and every boat rises to one shared level.
 
-The lesson: separate improvements leave gaps. A shared improvement lets the same resources raise every boat.
+That is the root of the idea. A rising tide raises all boats when what is added can reach every boat. Joining the containers is what makes that possible.
 
 Nothing on the page is a forecast or a statistic.
 
 ## Watch it
 
-[Open the storyboard](https://metadata-team-member.github.io/A-Rising-Tide-Raises-All-Boats/)
+[Open the story](https://metadata-team-member.github.io/A-Rising-Tide-Raises-All-Boats/)
 
-Press **Play**. Space pauses. Arrow keys move between chapters.
+Press **Play**. Space pauses. The arrow keys move a few seconds forward or back.
 
 ## Run it locally
 
@@ -35,9 +33,9 @@ Published from the `main` branch, root folder, at `https://metadata-team-member.
 ## Project structure
 
 ```
-index.html       Storyboard page
-css/styles.css   Layout and the ED Flow / Outpatient Flow colour theme
-js/story.js      Play, pause, chapters, the jug and the containers
+index.html       The page
+css/styles.css   Layout, in the same dark navy and teal as ED Flow and Outpatient Flow
+js/story.js      Playback, the pour, and the walls coming down
 favicon.svg      Tab icon
 README.md        This file
 ```
@@ -45,7 +43,7 @@ README.md        This file
 ## Accessibility
 
 - The story starts paused.
-- Play and chapter controls are real buttons. Progress exposes its value.
-- Chapter changes are announced in a polite live region.
+- Play and restart are real buttons. Progress exposes its value.
+- The caption is announced as it changes.
 - Visible focus. Touch targets are at least 44px.
-- `prefers-reduced-motion` removes transitions. The chapters still advance when you press play.
+- `prefers-reduced-motion` turns the fades off. The story still plays.
