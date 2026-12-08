@@ -99,3 +99,28 @@ test("no frame contains NaN or undefined numbers", () => {
     for (const k of ["x", "y", "tilt", "stream"]) assert.equal(typeof s.jug[k], "number", `jug.${k} at ${t}`);
   }
 });
+
+test("the mended leak panel is gone by the lesson, and stays in the other ending", () => {
+  const end = sceneAt(storyLength("clear"), "clear");
+  assert.equal(end.leak.patched, 1);
+  assert.equal(end.leak.gone, 1);
+  // Never goes before the patch is in and the crew is home.
+  const starts = chapterStarts("clear");
+  const chapters = chaptersFor("clear");
+  const ret = chapters.findIndex((c) => c.id === "return");
+  for (let t = 0; t < starts[ret]; t += 500) assert.equal(sceneAt(t, "clear").leak.gone, 0);
+  assert.equal(sceneAt(storyLength("more"), "more").leak.gone, 0);
+});
+
+test("the jug rides above the blockers while it pours onto them", () => {
+  const starts = chapterStarts("clear");
+  const round = starts[1];
+  const dur = chaptersFor("clear")[1].duration;
+  const mid = (cell) => sceneAt(round + ((cell + 0.5) / 5) * dur);
+  const neckJug = mid(1).jug;
+  const lidJug = mid(3).jug;
+  const openJug = mid(2).jug;
+  assert.ok(neckJug.y > openJug.y + 0.08, "higher over the neck");
+  assert.ok(lidJug.y >= openJug.y);
+  assert.ok(neckJug.tilt > 0.5, "tipped while pouring");
+});

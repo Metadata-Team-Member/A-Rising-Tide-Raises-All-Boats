@@ -27,6 +27,9 @@ const RIM = 0.96;
 const SECOND_POUR = 0.32;
 export const PARKED = { x: 8.2, y: 2.6 };
 const JUG_Y = 1.5;
+// While a blocker is still in place the jug rides high enough to clear it, so
+// it pours down into the funnel instead of sitting on top of it.
+const JUG_Y_OVER = { 1: 1.64, 3: 1.52 };
 
 function pose(over) {
   const frame = { pour: 0, away: 0, talk: 0, agree: 0, crew: 0, share: 0, pour2: 0 };
@@ -163,22 +166,24 @@ function jobTarget(job, lift, levels) {
   if (job.kind === "jet") return { x: job.from + 0.5, y: 1.06 + lift * 0.32, face: 1 };
   const wallX = job.wall + 1;
   const cell = job.side === "left" ? job.wall : job.wall + 1;
-  const y = Math.max(0.08, Math.min(0.3, levels[cell] - 0.1)) + (job.yOff || 0) * Math.min(1, levels[cell]);
+  const stagger = ((job.from * 7 + job.slot * 3) % 5) * 0.045;
+  const y = Math.max(0.1, Math.min(0.3, levels[cell] - 0.1)) + stagger + (job.yOff || 0) * Math.min(1, levels[cell]);
   return job.side === "left" ? { x: wallX - 0.2, y, face: 1 } : { x: wallX + 0.2, y, face: -1 };
 }
 
-function jugState(pour) {
+function jugState(pour, blocked) {
+  const heightFor = (i) => (blocked && JUG_Y_OVER[i]) || JUG_Y;
   if (pour >= 5) return { x: 4.5, y: JUG_Y, stream: 0, tilt: 0, index: 4 };
   const index = Math.min(4, Math.floor(Math.max(0, pour)));
   const frac = pour - Math.floor(pour);
   let x = index + 0.5;
-  let y = JUG_Y;
+  let y = heightFor(index);
   if (frac < 0.2) {
     const k = smooth(frac / 0.2);
     const fromX = index > 0 ? index - 0.5 : PARKED.x;
-    const fromY = index > 0 ? JUG_Y : PARKED.y;
+    const fromY = index > 0 ? heightFor(index - 1) : PARKED.y;
     x = lerp(fromX, x, k);
-    y = lerp(fromY, y, k) + (index > 0 ? Math.sin(Math.PI * k) * 0.08 : 0);
+    y = lerp(fromY, y, k) + (index > 0 ? Math.sin(Math.PI * k) * 0.06 : 0);
   }
   // Tilt leads the stream a little, so the jug visibly tips before it pours.
   const tilt = frac < 0.16 ? 0 : frac > 0.9 ? 0 : Math.min(1, (frac - 0.16) / 0.06, (0.9 - frac) / 0.06);
@@ -212,12 +217,16 @@ export function sceneAt(ms, mode = "clear") {
   const lift = clamp01((motion.work - 0.15) / 0.85);
   const carryAway = motion.phase === "back" || motion.phase === "home" ? smooth(Math.min(1, motion.back * 1.6)) : 0;
   const patched = clamp01((motion.work - 0.4) / 0.3);
+  // Once the walls are gone and the water is shared, the mended panel has done
+  // its job: it shrinks away instead of lingering in the final frame.
+  const gone = smooth((scene.share - 0.55) / 0.4);
   const leakFlow = (1 - patched) * smooth((levels[0] - LEAK_AT.y + 0.02) / 0.05);
 
   // The jug: which pour, where, and what its stream hits.
   const second = scene.pour2 > 0.001;
   const pouring = second ? scene.pour2 : Math.min(scene.pour, 5);
-  const base = jugState(pouring);
+  const blocked = mode === "more" || !second;
+  const base = jugState(pouring, blocked);
   const away = smooth(scene.away);
   const jug = {
     x: lerp(base.x, PARKED.x, away),
@@ -227,7 +236,6 @@ export function sceneAt(ms, mode = "clear") {
     index: base.index,
     visible: away < 0.999 || pouring > 0,
   };
-  const blocked = mode === "more" || !second;
   const hits = !blocked ? "water" : (PLACES[jug.index].blocker || "water");
   const stream = { on: jug.stream, cell: jug.index, hits };
 
@@ -265,7 +273,7 @@ export function sceneAt(ms, mode = "clear") {
     levels,
     one,
     walls: { drop: mode === "clear" ? open : 0 },
-    leak: { patched: mode === "clear" ? patched : 0, flow: mode === "clear" ? leakFlow : smooth((levels[0] - LEAK_AT.y + 0.02) / 0.05) },
+    leak: { patched: mode === "clear" ? patched : 0, gone: mode === "clear" ? gone : 0, flow: mode === "clear" ? leakFlow : smooth((levels[0] - LEAK_AT.y + 0.02) / 0.05) },
     neck: { lift: mode === "clear" ? lift : 0, away: mode === "clear" ? carryAway : 0 },
     lid: { lift: mode === "clear" ? lift : 0, away: mode === "clear" ? carryAway : 0 },
     jug,

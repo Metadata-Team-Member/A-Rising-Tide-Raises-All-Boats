@@ -129,7 +129,8 @@ export function createSvgScene({ svg }) {
       w.setAttribute("y", sunk);
       w.setAttribute("height", Math.max(0, BOTTOM - sunk));
     });
-    patch.setAttribute("opacity", state.leak.patched);
+    patch.setAttribute("opacity", state.leak.patched * (1 - state.leak.gone));
+    leak.setAttribute("opacity", 1 - state.leak.gone);
     leakJet.setAttribute("opacity", state.leak.flow);
     leakJet.setAttribute("d", `M${SX(LEAK_AT.x) + 6} ${SY(LEAK_AT.y) + 6} q 14 10 18 ${BOTTOM - SY(LEAK_AT.y) + 2}`);
     const lift = (b) => b.lift * 70 + b.away * 160;
@@ -144,7 +145,7 @@ export function createSvgScene({ svg }) {
       t.textContent = status === "cleared" || (id === "leak" && state.leak.patched > 0.6) ? "✓ " + (id === "leak" ? "Patched" : "Lifted away") : "⚠ " + BLOCKERS[id].name;
       t.setAttribute("x", tagPos[id][0]);
       t.setAttribute("y", tagPos[id][1]);
-      t.setAttribute("opacity", status === "cleared" && state.crewPhase === "home" ? 0 : 1);
+      t.setAttribute("opacity", (status === "cleared" && state.crewPhase === "home") || (id === "leak" && state.leak.gone > 0.2) ? 0 : 1);
     }
     jug.setAttribute("display", state.jug.visible ? "" : "none");
     const jx = SX(state.jug.x), jy = SY(state.jug.y) - 10;

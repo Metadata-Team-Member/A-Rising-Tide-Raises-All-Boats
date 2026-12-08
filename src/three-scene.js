@@ -230,7 +230,7 @@ export async function createThreeScene({ canvas, overlay, reducedMotion }) {
   function crewNode(kind, i) {
     if (!crewNodes[i]) {
       const node = (kind === "jet" ? jetSrc : diverSrc).clone(true);
-      node.scale.setScalar(kind === "jet" ? 0.95 : 0.74);
+      node.scale.setScalar(kind === "jet" ? 0.95 : 0.66);
       node.userData = { arm: find(node, "Arm"), fins: find(node, "Fins"), flame: find(node, "Flame"), kind };
       scene.add(node);
       crewNodes[i] = node;
@@ -558,7 +558,9 @@ export async function createThreeScene({ canvas, overlay, reducedMotion }) {
     const patchK = state.leak.patched;
     patch.visible = patchK > 0.01;
     patch.scale.setScalar(Math.max(0.001, smooth(patchK * 1.3)));
-    leak.visible = true;
+    const leakScale = 1 - smooth(state.leak.gone);
+    leak.visible = leakScale > 0.01;
+    leak.scale.setScalar(Math.max(0.001, leakScale));
     const lifted = (node, cell, b, baseY) => {
       const off = smooth(b.away);
       node.visible = off < 0.999;
@@ -587,7 +589,7 @@ export async function createThreeScene({ canvas, overlay, reducedMotion }) {
     if (on > 0.02) {
       const hits = state.stream.hits;
       let landY = surfaceAt(cell);
-      if (hits === "neck") landY = neck.position.y + 0.41;
+      if (hits === "neck") landY = neck.position.y + 0.36;
       if (hits === "lid") landY = lid.position.y + 0.08;
       const end = v3(cx + 0.02, landY, 0.02);
       tube(tubeIdx++, [spout, v3(spout.x + 0.04, spout.y - 0.08, 0.02), v3(cx + 0.03, (spout.y + landY) / 2, 0.02), end], 0.032 * Math.sqrt(on));
@@ -599,7 +601,8 @@ export async function createThreeScene({ canvas, overlay, reducedMotion }) {
         // Most of it pools in the funnel and splashes; a trickle gets through.
         emitters.push({ pos: end, strength: on, count: 18, rate: 1.4, seed: 5, spread: 0.3, up: 0.16, gravity: 0.5, size: 0.022, color: 0x1f8fa6 });
         const below = v3(cx, RIM - 0.01, 0.02);
-        tube(tubeIdx++, [below, v3(cx + 0.002, (below.y + surfaceAt(cell)) / 2, 0.02), v3(cx, surfaceAt(cell), 0.02)], 0.008 * on);
+        tube(tubeIdx++, [below, v3(cx + 0.002, (below.y + surfaceAt(cell)) / 2, 0.02), v3(cx, surfaceAt(cell), 0.02)], 0.011 * on);
+        emitters.push({ pos: v3(cx, RIM - 0.01, 0.02), strength: on, count: 6, rate: 1.3, seed: 33, spread: 0.05, up: 0.0, gravity: 0.25, size: 0.011 });
         rippleAt.push({ x: cx, y: surfaceAt(cell) + 0.004, z: 0.02, k: on * 0.45 });
         columns[cell].material.uniforms.uRipple.value.set(cx, 0.02, on * 0.4 * amp);
       } else if (hits === "lid") {
@@ -669,18 +672,20 @@ export async function createThreeScene({ canvas, overlay, reducedMotion }) {
       const show = c.show;
       node.visible = show > 0.01;
       if (!node.visible) return;
-      const s = (c.kind === "jet" ? 0.95 : 0.74) * (0.4 + 0.6 * smooth(show));
+      const s = (c.kind === "jet" ? 0.95 : 0.66) * (0.4 + 0.6 * smooth(show));
       node.scale.setScalar(s);
       let y = Y(c.y);
-      let z = c.kind === "jet" ? 0.05 : -0.02 + (i % 3) * 0.08;
+      let z = c.kind === "jet" ? 0.05 : -0.14 + (i % 4) * 0.1;
       if (c.kind === "jet") y += 0.42 * smooth(clamp01((c.y - 1) * 4)) - 0.02;
       node.position.set(X(c.x), y + Math.sin(t * 3 + i) * 0.01 * amp, z);
-      node.rotation.y = c.face > 0 ? 0 : Math.PI;
+      // Divers turn about 30 degrees toward the camera, so the mask, tank and
+      // fins read as a person instead of a flat side-on tube. Jetpack people face front.
+      node.rotation.y = c.kind === "jet" ? (c.face > 0 ? 0 : Math.PI) : c.face > 0 ? -0.55 : Math.PI + 0.55;
       const ud = node.userData;
       if (ud.fins) ud.fins.rotation.z = Math.sin(t * 11 + i) * 0.35 * amp;
       if (ud.arm) ud.arm.rotation.z = c.working ? -Math.abs(Math.sin(t * 7 + i)) * 0.9 * amp : 0.15;
       if (ud.flame) ud.flame.scale.set(1, 0.75 + 0.35 * Math.abs(Math.sin(t * 23 + i)) * (reducedMotion ? 0.3 : 1), 1);
-      if (c.kind !== "jet") node.rotation.z = Math.sin(t * 2.4 + i) * 0.08 * amp;
+      if (c.kind !== "jet") node.rotation.z = Math.sin(t * 2.4 + i) * 0.06 * amp - (c.working ? 0.12 : 0);
     });
 
     // Talking rings and the agreement rope between the masts.
@@ -709,16 +714,13 @@ export async function createThreeScene({ canvas, overlay, reducedMotion }) {
     // Labels
     placeTags.forEach((el, i) => place(el, v3(X(i + 0.5), -0.07, 1.02), 1));
     const leakStatus = setBlockerTag("leak", state);
-    place(blockerTags.leak, v3(X(LEAK_AT.x) - 0.5, Y(LEAK_AT.y) + 0.02, FRONT + 0.05), leakStatus === "cleared" && state.crewPhase === "home" ? 0 : 1);
-    // Keep the blocker names clear of the jetpack crew hovering over them.
-    const jetTop = (cell) => {
-      const c = state.crew.find((m) => m.kind === "jet" && m.from === cell);
-      return c && c.show > 0.01 && c.y > 1 ? Y(c.y) + 0.42 + 0.5 : -Infinity;
-    };
+    place(blockerTags.leak, v3(X(LEAK_AT.x) - 0.5, Y(LEAK_AT.y) + 0.02, FRONT + 0.05), leakStatus === "cleared" && (state.crewPhase === "home" || state.leak.gone > 0.2) ? 0 : 1);
+    // Labels sit on the front edge of each blocker's plate, so the jug and the
+    // jetpack crew never cover them.
     const neckStatus = setBlockerTag("neck", state);
-    place(blockerTags.neck, v3(neck.position.x, Math.max(neck.position.y + 0.58, jetTop(1)), 0), neckStatus === "cleared" ? 0 : 1);
+    place(blockerTags.neck, v3(neck.position.x, neck.position.y + 0.02, 0.5), neckStatus === "cleared" ? 0 : 1 - clamp01(state.neck.away * 3));
     const lidStatus = setBlockerTag("lid", state);
-    place(blockerTags.lid, v3(lid.position.x, Math.max(lid.position.y + 0.4, jetTop(3)), 0), lidStatus === "cleared" ? 0 : 1);
+    place(blockerTags.lid, v3(lid.position.x, lid.position.y + 0.04, 0.5), lidStatus === "cleared" ? 0 : 1 - clamp01(state.lid.away * 3));
     place(trayTag, v3(TRAY.x - 0.72, 0.03, TRAY.z), state.tray > 0.05 && !(state.mode === "clear" && state.scene.share > 0.05) ? 1 : 0);
     place(agreeTag, v3(0, RIM + 0.86, 0), state.agree);
 

@@ -277,9 +277,9 @@ def palette():
         "jugWater": mat("JugWater", "#7EE7DF"), "jugInside": mat("JugInside", "#B9C4CF"),
         "suit": mat("DiverSuit", "#FF8A3D"), "suitDark": mat("DiverTrim", "#1A1F2B"),
         "skin": mat("Skin", "#E9B48A"), "lens": mat("MaskLens", "#E8FBFF", rough=0.05),
-        "tank": mat("AirTank", "#E6EBF2", rough=0.3, metal=0.5), "fin": mat("Fin", "#20242E"),
+        "tank": mat("AirTank", "#9AA8BA", rough=0.3, metal=0.5), "fin": mat("Fin", "#F4F1E6"),
         "tool": mat("ToolSteel", "#BFC9D6", rough=0.3, metal=0.7), "toolGrip": mat("ToolGrip", "#E04848"),
-        "jetSuit": mat("JetSuit", "#F2F4F8"), "jetPack": mat("JetPack", "#3A4A66", metal=0.4),
+        "cream": mat("Cream", "#F4F1E6"), "jetSuit": mat("JetSuit", "#F2F4F8"), "jetPack": mat("JetPack", "#3A4A66", metal=0.4),
         "visor": mat("Visor", "#1E2A3A", rough=0.1), "flame": mat("GlowFlame", "#FFD27A"),
         "flameCore": mat("GlowFlameCore", "#FFFFFF"),
         "sailWhite": mat("Sail", "#F7F5EE"), "mast": mat("Mast", "#6B4A32"), "waterline": mat("Waterline", "#1A1F2B"),
@@ -507,33 +507,107 @@ def build_jug(P):
     return c
 
 
+def limb(name, p0, p1, r0, r1, m, coll, parent=None, verts=12):
+    """A tapered limb segment from p0 (radius r0) to p1 (radius r1)."""
+    a, b = Vector(p0), Vector(p1)
+    d = b - a
+    bpy.ops.mesh.primitive_cone_add(vertices=verts, radius1=r0, radius2=r1, depth=d.length, location=(a + b) / 2)
+    o = bpy.context.active_object
+    o.name = name
+    o.rotation_mode = "QUATERNION"
+    o.rotation_quaternion = Vector((0, 0, 1)).rotation_difference(d.normalized())
+    apply(o)
+    return finish(o, m, coll, parent, smooth=True)
+
+
+def plate_xy(name, poly, thick, loc, rot_y, m, coll, parent=None, rot_x=0.0):
+    """A flat blade: polygon in the XY plane, thin along Z, then pitched about Y."""
+    me = bpy.data.meshes.new(name)
+    bm = bmesh.new()
+    lo = [bm.verts.new((x, y, -thick / 2)) for (x, y) in poly]
+    hi = [bm.verts.new((x, y, thick / 2)) for (x, y) in poly]
+    bm.faces.new(list(reversed(lo)))
+    bm.faces.new(hi)
+    n = len(poly)
+    for i in range(n):
+        j = (i + 1) % n
+        bm.faces.new((lo[i], lo[j], hi[j], hi[i]))
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+    bm.to_mesh(me)
+    bm.free()
+    o = bpy.data.objects.new(name, me)
+    bpy.context.collection.objects.link(o)
+    o.location = loc
+    o.rotation_euler = (rot_x, rot_y, 0)
+    apply(o)
+    return finish(o, m, coll, parent, smooth=True)
+
+
 def build_diver(P):
+    """A human diver: hood, tan face, big mask, tank, kicking legs, a hammer.
+
+    Swim frame: forward +X, up +Z, belly down. The whole body is pitched head-up
+    about 35 degrees so the silhouette is a diagonal (narrow, not a flat tube);
+    the scene also turns it about 30 degrees toward the camera.
+    """
     c = new_coll("diver")
     root = empty("Diver", (0, 0, 0), c)
-    # Swims along +X, belly down, head at +X.
-    sphere("Torso", 0.1, (0, 0, 0), P["suit"], c, root, scale=(1.5, 0.8, 0.7))
-    box("Belt", (0.035, 0.17, 0.15), (-0.04, 0, 0), P["suitDark"], c, root, bevel=0.01)
-    sphere("Head", 0.07, (0.18, 0, 0.02), P["suit"], c, root)
-    sphere("Face", 0.052, (0.21, -0.03, 0.0), P["skin"], c, root)
-    # Mask: dark frame and a bright lens facing the camera.
-    box("MaskFrame", (0.08, 0.03, 0.06), (0.22, -0.065, 0.025), P["suitDark"], c, root, bevel=0.01)
-    box("MaskLens", (0.06, 0.034, 0.042), (0.222, -0.069, 0.025), P["lens"], c, root, bevel=0.008)
-    tube("Snorkel", [(0.16, 0.05, 0.0), (0.16, 0.06, 0.1), (0.13, 0.06, 0.13)], 0.012, P["suitDark"], c, root)
-    # Air tank on the back.
-    cyl("AirTank", 0.045, 0.24, (-0.02, 0, 0.08), P["tank"], c, root, rot=(0, math.pi / 2, 0), verts=14)
-    cyl("Valve", 0.018, 0.04, (0.11, 0, 0.08), P["suitDark"], c, root, rot=(0, math.pi / 2, 0), verts=8)
-    # Legs and fins (child empty so the scene can flutter them).
-    fins = empty("Fins", (-0.15, 0, 0), c, root)
+    body = empty("Body", (0, 0, 0), c, root)
+    body.rotation_euler = (0, math.radians(-32), 0)
+    suit, trim, dark, skin = P["suit"], P["cream"], P["suitDark"], P["skin"]
+    # Torso, belt and a pale side stripe that reads in profile.
+    sphere("Torso", 0.1, (0.05, 0, 0), suit, c, body, scale=(1.5, 0.9, 0.82))
     for side in (-1, 1):
-        cyl(f"Leg{side}", 0.035, 0.16, (-0.23, side * 0.045, 0), P["suit"], c, fins, rot=(0, math.pi / 2, 0), verts=10)
-        prism(f"Fin{side}", [(-0.3, -0.01), (-0.44, -0.05), (-0.44, 0.05), (-0.3, 0.01)], 0.06, P["fin"], c, fins, y=side * 0.045)
-    # Arm with the tool (child empty so it can swing).
-    arm = empty("Arm", (0.1, -0.08, -0.02), c, root)
-    cyl("UpperArm", 0.028, 0.16, (0.18, -0.08, -0.04), P["suit"], c, arm, rot=(0, math.pi / 2, 0), verts=10)
-    sphere("Glove", 0.032, (0.27, -0.08, -0.04), P["suitDark"], c, arm)
-    box("Hammer", (0.03, 0.03, 0.2), (0.29, -0.08, 0.02), P["toolGrip"], c, arm, bevel=0.006)
-    box("HammerHead", (0.11, 0.05, 0.05), (0.29, -0.08, 0.12), P["tool"], c, arm, bevel=0.01)
-    rebase(fins)
+        box(f"SideStripe{side}", (0.2, 0.012, 0.022), (0.07, side * 0.088, 0.005), trim, c, body, bevel=0.004)
+    box("Belt", (0.03, 0.19, 0.16), (-0.06, 0, 0), dark, c, body, bevel=0.01)
+    box("BeltBuckle", (0.034, 0.05, 0.05), (-0.06, -0.09, 0), P["bolt"], c, body, bevel=0.006)
+    # Head: dark hood behind, tan face in front, strap, big mask, red snorkel.
+    sphere("Hood", 0.08, (0.215, 0, 0.03), dark, c, body, seg=14, rings=9)
+    sphere("Face", 0.07, (0.26, 0, 0.022), skin, c, body, seg=14, rings=9)
+    cyl("MaskStrap", 0.081, 0.014, (0.235, 0, 0.045), dark, c, body, rot=(0, math.pi / 2, 0), verts=16)
+    box("MaskFrame", (0.05, 0.14, 0.08), (0.315, 0, 0.035), dark, c, body, bevel=0.014)
+    box("MaskLens", (0.036, 0.115, 0.058), (0.335, 0, 0.035), P["lens"], c, body, bevel=0.012)
+    box("MaskGlint", (0.006, 0.026, 0.034), (0.355, -0.03, 0.042), P["tick"], c, body)
+    limb("SnorkelA", (0.2, -0.082, 0.05), (0.17, -0.094, 0.17), 0.012, 0.012, P["toolGrip"], c, body, verts=8)
+    sphere("SnorkelTop", 0.018, (0.168, -0.094, 0.178), P["toolGrip"], c, body, seg=8, rings=6)
+    # Tank on the back with straps, valve and a hose to the mouth.
+    cyl("AirTank", 0.056, 0.3, (0.0, 0, 0.125), P["tank"], c, body, rot=(0, math.pi / 2, 0), verts=16)
+    for xx in (-0.07, 0.07):
+        cyl(f"TankStrap{xx}", 0.059, 0.022, (xx, 0, 0.125), dark, c, body, rot=(0, math.pi / 2, 0), verts=16)
+    sphere("TankCap", 0.056, (-0.15, 0, 0.125), P["tank"], c, body, seg=14, rings=8)
+    cyl("Valve", 0.022, 0.05, (0.155, 0, 0.125), P["bolt"], c, body, rot=(0, math.pi / 2, 0), verts=10)
+    tube("Hose", [(0.17, 0, 0.13), (0.2, 0.05, 0.1), (0.26, 0.052, 0.03)], 0.01, dark, c, body, reso=5)
+    # Far arm (away from camera): reaching forward.
+    limb("FarUpperArm", (0.13, 0.09, 0.0), (0.2, 0.125, -0.05), 0.04, 0.034, suit, c, body)
+    limb("FarForearm", (0.2, 0.125, -0.05), (0.28, 0.105, -0.075), 0.032, 0.027, suit, c, body)
+    sphere("FarGlove", 0.034, (0.295, 0.1, -0.08), dark, c, body, seg=10, rings=7)
+    # Legs and fins (an empty at the hips so the scene can flutter them).
+    legs = empty("Fins", (-0.09, 0, 0), c, body)
+    # near leg: bent knee, a kick
+    limb("NearThigh", (-0.09, -0.05, 0.0), (-0.2, -0.055, -0.07), 0.052, 0.042, suit, c, legs)
+    sphere("NearKnee", 0.045, (-0.2, -0.055, -0.07), suit, c, legs, seg=10, rings=7)
+    limb("NearShin", (-0.2, -0.055, -0.07), (-0.31, -0.05, -0.01), 0.04, 0.03, suit, c, legs)
+    sphere("NearBoot", 0.036, (-0.315, -0.05, -0.008), dark, c, legs, seg=10, rings=7)
+    plate_xy("NearFin", [(0.0, -0.028), (-0.06, -0.06), (-0.17, -0.085), (-0.215, -0.02), (-0.215, 0.02), (-0.17, 0.085), (-0.06, 0.06), (0.0, 0.028)],
+             0.016, (-0.33, -0.05, 0.0), math.radians(22), P["fin"], c, legs, rot_x=math.radians(58))
+    plate_xy("NearFinStripe", [(-0.07, -0.012), (-0.2, -0.012), (-0.2, 0.012), (-0.07, 0.012)], 0.02, (-0.33, -0.05, 0.0), math.radians(22), dark, c, legs, rot_x=math.radians(58))
+    # far leg: stretched back
+    limb("FarThigh", (-0.09, 0.05, 0.0), (-0.22, 0.055, 0.02), 0.05, 0.04, suit, c, legs)
+    limb("FarShin", (-0.22, 0.055, 0.02), (-0.34, 0.055, 0.05), 0.04, 0.03, suit, c, legs)
+    sphere("FarBoot", 0.036, (-0.345, 0.055, 0.052), dark, c, legs, seg=10, rings=7)
+    plate_xy("FarFin", [(0.0, -0.028), (-0.06, -0.06), (-0.17, -0.085), (-0.215, -0.02), (-0.215, 0.02), (-0.17, 0.085), (-0.06, 0.06), (0.0, 0.028)],
+             0.016, (-0.36, 0.055, 0.052), math.radians(-8), P["fin"], c, legs, rot_x=math.radians(-48))
+    plate_xy("FarFinStripe", [(-0.07, -0.012), (-0.2, -0.012), (-0.2, 0.012), (-0.07, 0.012)], 0.02, (-0.36, 0.055, 0.052), math.radians(-8), dark, c, legs, rot_x=math.radians(-48))
+    # Near arm with the hammer (an empty at the shoulder so it can swing).
+    arm = empty("Arm", (0.13, -0.09, -0.01), c, body)
+    limb("UpperArm", (0.13, -0.09, -0.01), (0.19, -0.135, -0.1), 0.042, 0.035, suit, c, arm)
+    sphere("Elbow", 0.036, (0.19, -0.135, -0.1), suit, c, arm, seg=10, rings=7)
+    limb("Forearm", (0.19, -0.135, -0.1), (0.3, -0.125, -0.14), 0.034, 0.029, suit, c, arm)
+    sphere("Glove", 0.037, (0.315, -0.125, -0.145), dark, c, arm, seg=10, rings=7)
+    limb("HammerHandle", (0.315, -0.125, -0.145), (0.43, -0.125, -0.02), 0.016, 0.014, P["toolGrip"], c, arm, verts=8)
+    box("HammerHead", (0.06, 0.06, 0.13), (0.435, -0.125, -0.005), P["tool"], c, arm, bevel=0.012)
+    box("HammerFace", (0.065, 0.065, 0.03), (0.435, -0.125, 0.07), dark, c, arm, bevel=0.008)
+    rebase(legs)
     rebase(arm)
     return c
 
