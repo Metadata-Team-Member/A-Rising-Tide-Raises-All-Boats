@@ -10,30 +10,30 @@
   var LEFT = 86, RIGHT = 954, TOP = 150, BOTTOM = 372;
   var CELL = (RIGHT - LEFT) / 5;
   var CENTERS = [0, 1, 2, 3, 4].map(function (i) { return LEFT + CELL * i + CELL / 2; });
-  var KEYS = ["pour", "talk", "agree", "patch", "pick", "jet", "share", "pour2"];
+  var KEYS = ["pour", "talk", "agree", "crew", "share", "pour2"];
   function pose(over) {
-    var frame = { pour: 0, talk: 0, agree: 0, patch: 0, pick: 0, jet: 0, share: 0, pour2: 0 };
+    var frame = { pour: 0, talk: 0, agree: 0, crew: 0, share: 0, pour2: 0 };
     Object.keys(over || {}).forEach(function (key) { frame[key] = over[key]; });
     return frame;
   }
   var poured = pose({ pour: 5 });
   var talking = pose({ pour: 5, talk: 1 });
   var agreed = pose({ pour: 5, talk: 1, agree: 1 });
-  var patched = pose({ pour: 5, talk: 1, agree: 1, patch: 1 });
-  var opened = pose({ pour: 5, talk: 1, agree: 1, patch: 1, pick: 1 });
-  var cleared = pose({ pour: 5, talk: 1, agree: 1, patch: 1, pick: 1, jet: 1 });
-  var shared = pose({ pour: 5, talk: 1, agree: 1, patch: 1, pick: 1, jet: 1, share: 1 });
-  var lifted = pose({ pour: 5, talk: 1, agree: 1, patch: 1, pick: 1, jet: 1, share: 1, pour2: 5 });
+  var departed = pose({ pour: 5, talk: 1, agree: 1, crew: 0.34 });
+  var worked = pose({ pour: 5, talk: 1, agree: 1, crew: 0.74 });
+  var home = pose({ pour: 5, talk: 1, agree: 1, crew: 1 });
+  var shared = pose({ pour: 5, talk: 1, agree: 1, crew: 1, share: 1 });
+  var lifted = pose({ pour: 5, talk: 1, agree: 1, crew: 1, share: 1, pour2: 5 });
   var CHAPTERS = [
     { id: "table", caption: "Five groups share an environment, but are siloed. Each boat can only rise on what resources they have available to them.", duration: 5000, from: pose(), to: pose() },
     { id: "round", caption: "The same resources are added for every group. Where access is open, the boat rises. A leak, a narrow opening and a cover block the others from using what was added.", duration: 12000, from: pose(), to: poured },
     { id: "gap", caption: "Same resources. The difference is access. Those blockers keep three boats low.", duration: 4500, from: poured, to: poured },
     { id: "talk", caption: "The boats signal each other. The rings are the conversation: what is blocking access, and who still has resources to share.", duration: 6000, from: poured, to: talking },
     { id: "agree", caption: "They agree. Clear the blockers together, then share what is already there.", duration: 4000, from: talking, to: agreed },
-    { id: "patch", caption: "Divers leave the boats that are already up, swim to the leak, and patch it so resources stop draining away.", duration: 7500, from: agreed, to: patched },
-    { id: "walls", caption: "From those same boats, others swim to the walls and work them down, so the silos can open.", duration: 8000, from: patched, to: opened },
-    { id: "jets", caption: "Jetpacks lift off from the boats and clear the cover and the narrow opening.", duration: 7000, from: opened, to: cleared },
-    { id: "share", caption: "With the blockers gone, the two higher levels share their resources out. Everyone meets on one level.", duration: 7000, from: cleared, to: shared },
+    { id: "depart", caption: "Each boat sends its own people. Divers head for the leak and the walls beside them. Jetpacks lift toward the blockers.", duration: 7000, from: agreed, to: departed },
+    { id: "work", caption: "They work together. The leak is patched, the walls are taken down, and the cover and the narrow opening are lifted clear.", duration: 9000, from: departed, to: worked },
+    { id: "return", caption: "With the blockers gone, they swim and fly back to their own boats, and disappear.", duration: 6500, from: worked, to: home },
+    { id: "share", caption: "With the blockers gone, the two higher levels share their resources out. Everyone meets on one level.", duration: 7000, from: home, to: shared },
     { id: "again", caption: "The same resources come around again. This time every boat rises together.", duration: 9000, from: shared, to: lifted },
     { id: "lesson", caption: "A rising tide raises all boats when the blockers are cleared first. Then what is added reaches everyone at the same time.", duration: 7000, from: lifted, to: lifted },
   ];
@@ -56,6 +56,25 @@
     return Math.min(0.96, held + (EVEN - held) * smooth(scene.share) + (scene.pour2 / 5) * 0.32);
   }
   function surfaceY(level) { return BOTTOM - 8 - Math.max(12, level * (BOTTOM - TOP - 28)); }
+  function crewMotion(crew) {
+    var t = Math.min(1, Math.max(0, crew));
+    if (t <= 0.001) return { go: 0, fade: 0, work: 0, phase: "wait" };
+    if (t < 0.34) {
+      var leave = t / 0.34;
+      return { go: smooth(leave), fade: Math.min(1, leave * 5), work: 0, phase: "out" };
+    }
+    if (t < 0.74) return { go: 1, fade: 1, work: (t - 0.34) / 0.4, phase: "work" };
+    var back = (t - 0.74) / 0.26;
+    return { go: 1 - smooth(back), fade: 1 - smooth(Math.max(0, (back - 0.78) / 0.22)), work: 1, phase: "back" };
+  }
+  function jobTarget(job, lift) {
+    if (job.kind === "leak") return { x: CENTERS[0] + 22, y: BOTTOM - 42, face: 1 };
+    if (job.kind === "jet") return { x: CENTERS[job.from], y: TOP - 10 - lift, face: 1 };
+    var wallX = LEFT + CELL * (job.wall + 1);
+    var y = BOTTOM - 84 - (job.yOff || 0);
+    if (job.side === "left") return { x: wallX - 28, y: y, face: 1 };
+    return { x: wallX + 28, y: y, face: -1 };
+  }
   function atTime(ms) {
     var t = Math.min(STORY_MS, Math.max(0, ms)), acc = 0;
     for (var i = 0; i < CHAPTERS.length; i++) {
@@ -133,28 +152,46 @@
   var patchMark = el("rect", { x: CENTERS[0] + 40, y: BOTTOM - 32, width: 14, height: 10, rx: 2, fill: "#5ad19a" });
   var neck = el("path", { fill: "none", stroke: "#f5b94a", "stroke-width": 3 });
   var lid = el("ellipse", { cx: CENTERS[3], rx: 48, ry: 9, fill: "#243656", stroke: "#f5b94a", "stroke-width": 2 });
+  var JOBS = [
+    { kind: "leak", from: 0, slot: 0, slots: 2 },
+    { kind: "wall", from: 0, wall: 0, side: "left", slot: 1, slots: 2 },
+    { kind: "jet", from: 1, slot: 0, slots: 3 },
+    { kind: "wall", from: 1, wall: 0, side: "right", slot: 1, slots: 3 },
+    { kind: "wall", from: 1, wall: 1, side: "left", slot: 2, slots: 3 },
+    { kind: "wall", from: 2, wall: 1, side: "right", slot: 0, slots: 2 },
+    { kind: "wall", from: 2, wall: 2, side: "left", slot: 1, slots: 2 },
+    { kind: "jet", from: 3, slot: 0, slots: 3 },
+    { kind: "wall", from: 3, wall: 2, side: "right", slot: 1, slots: 3 },
+    { kind: "wall", from: 3, wall: 3, side: "left", slot: 2, slots: 3 },
+    { kind: "wall", from: 4, wall: 3, side: "right", slot: 0, slots: 2 },
+    { kind: "wall", from: 4, wall: 3, side: "right", slot: 1, slots: 2, yOff: 28 },
+  ];
   function diver(tool) {
     var g = el("g", {});
-    el("rect", { x: -9, y: -5, width: 5, height: 8, rx: 1.5, fill: "#2aa7c9" }, g);
-    el("ellipse", { cx: 1, cy: 0, rx: 8, ry: 4, fill: "#7aa7ff" }, g);
-    el("circle", { cx: 9, cy: -1, r: 3.2, fill: "#e6eefb" }, g);
+    el("rect", { x: -10, y: -6, width: 6, height: 9, rx: 1.5, fill: "#2aa7c9" }, g);
+    el("ellipse", { cx: 1, cy: 0, rx: 9, ry: 4.4, fill: "#7aa7ff" }, g);
+    el("circle", { cx: 10, cy: -1, r: 3.4, fill: "#e6eefb" }, g);
+    el("path", { d: "M-4 4 L-12 8 M4 4 L11 9", stroke: "#d6e4ff", "stroke-width": 1.7, "stroke-linecap": "round" }, g);
     if (tool === "pick") {
-      var arm = el("g", { class: "pick-arm" }, g);
-      el("path", { d: "M6 -2 L14 -12", stroke: "#f5b94a", "stroke-width": 2, "stroke-linecap": "round" }, arm);
-      el("path", { d: "M11 -14 L18 -8", stroke: "#e6eefb", "stroke-width": 2, "stroke-linecap": "round" }, arm);
-    } else el("rect", { x: 11, y: -2, width: 6, height: 4, rx: 1, fill: "#5ad19a" }, g);
+      var arm = el("g", {}, g);
+      arm.setAttribute("class", "pick-arm");
+      el("path", { d: "M7 -2 L16 -14", stroke: "#f5b94a", "stroke-width": 2.2, "stroke-linecap": "round" }, arm);
+      el("path", { d: "M12 -16 L20 -9", stroke: "#e6eefb", "stroke-width": 2.2, "stroke-linecap": "round" }, arm);
+      g._arm = arm;
+    } else {
+      var patch = el("rect", { x: 12, y: -3, width: 7, height: 5, rx: 1, fill: "#5ad19a" }, g);
+      g._arm = patch;
+    }
     return g;
   }
-  var patchDiver = diver("patch");
-  var pickDivers = [0, 1, 2, 3].map(function () { return diver("pick"); });
-  function jet() {
+  function jetNode() {
     var g = el("g", {});
-    el("ellipse", { cx: 0, cy: 11, rx: 3, ry: 5, fill: "#f5b94a", class: "flame" }, g);
-    el("rect", { x: -4, y: -1, width: 8, height: 10, rx: 2, fill: "#15233a", stroke: "#4fd1c5" }, g);
-    el("circle", { cx: 0, cy: -5, r: 3.1, fill: "#e6eefb" }, g);
+    el("ellipse", { cx: 0, cy: 12, rx: 3.2, ry: 6, fill: "#f5b94a", class: "flame" }, g);
+    el("rect", { x: -5, y: -2, width: 10, height: 12, rx: 2, fill: "#15233a", stroke: "#4fd1c5" }, g);
+    el("circle", { cx: 0, cy: -7, r: 3.4, fill: "#e6eefb" }, g);
     return g;
   }
-  var jets = [jet(), jet()];
+  var crewNodes = JOBS.map(function (job) { return job.kind === "jet" ? jetNode() : diver(job.kind === "leak" ? "patch" : "pick"); });
   PLACES.forEach(function (place, index) {
     var text = el("text", { x: CENTERS[index], y: 454, "text-anchor": "middle", fill: "#e6eefb", "font-size": 15, "font-weight": 650 });
     text.textContent = place.label;
@@ -174,7 +211,8 @@
   function render() {
     var now = atTime(elapsed);
     var scene = now.scene;
-    var open = smooth(Math.max(0, (scene.pick - 0.38) / 0.62));
+    var motion = crewMotion(scene.crew);
+    var open = smooth(Math.max(0, (motion.work - 0.12) / 0.88));
     var levels = [0, 1, 2, 3, 4].map(function (index) { return waterLevel(index, scene); });
     var spread = Math.max.apply(null, levels) - Math.min.apply(null, levels);
     var one = spread < 0.045 && scene.share > 0.92;
@@ -203,46 +241,39 @@
       path.setAttribute("d", "M" + xHigh + " " + (yHigh + 12) + " C " + boundary + " " + (yHigh + 36) + ", " + boundary + " " + (yLow - 8) + ", " + xLow + " " + (yLow + 8));
     });
     boats.forEach(function (boat, index) { boat.setAttribute("transform", "translate(" + CENTERS[index] + " " + (surfaceY(levels[index]) + 1) + ")"); });
-    var ring = scene.talk * (1 - scene.agree * 0.55) * (1 - scene.patch);
+    var ring = scene.talk * (1 - scene.agree * 0.55) * (1 - Math.min(1, scene.crew * 4));
     rings.forEach(function (group, index) {
       group.setAttribute("opacity", ring);
       group.setAttribute("transform", "translate(" + CENTERS[index] + " " + (surfaceY(levels[index]) - 16) + ")");
     });
-    agree.setAttribute("opacity", scene.agree * (1 - Math.max(scene.patch, scene.pour2)));
+    agree.setAttribute("opacity", scene.agree * (1 - Math.max(scene.crew, scene.pour2)));
     var sunk = TOP + (BOTTOM - TOP - 14) * open;
     walls.forEach(function (wall) {
       wall.setAttribute("display", open > 0.98 ? "none" : "");
       wall.setAttribute("y", sunk);
       wall.setAttribute("height", Math.max(0, BOTTOM - sunk));
     });
-    leak.setAttribute("opacity", 1 - scene.patch);
-    drips.forEach(function (drop) { drop.setAttribute("display", scene.patch < 0.78 ? "" : "none"); });
-    patchMark.setAttribute("opacity", scene.patch > 0.55 ? Math.min(1, (scene.patch - 0.55) / 0.3) : 0);
-    var lift = Math.max(0, (scene.jet - 0.42) / 0.58) * 78;
+    leak.setAttribute("opacity", 1 - motion.work);
+    drips.forEach(function (drop) { drop.setAttribute("display", motion.work < 0.72 ? "" : "none"); });
+    patchMark.setAttribute("opacity", motion.work > 0.4 ? Math.min(1, (motion.work - 0.4) / 0.3) : 0);
+    var lift = Math.max(0, (motion.work - 0.15) / 0.85) * 78;
     neck.setAttribute("opacity", 1 - Math.min(1, lift / 70));
     neck.setAttribute("d", "M" + (CENTERS[1] - 28) + " " + (TOP + 36 - lift) + " L" + (CENTERS[1] - 10) + " " + (TOP + 4 - lift) + " H" + (CENTERS[1] + 10) + " L" + (CENTERS[1] + 28) + " " + (TOP + 36 - lift));
     lid.setAttribute("opacity", 1 - Math.min(1, lift / 70));
     lid.setAttribute("cy", TOP + 4 - lift);
-    function gone(t) { var u = Math.min(1, Math.max(0, t) / 0.4); return u * u * (3 - 2 * u); }
-    var patchGo = gone(scene.patch);
-    patchDiver.setAttribute("opacity", scene.patch > 0.02 ? Math.min(1, scene.patch * 3) * (1 - scene.pick) : 0);
-    var patchFace = scene.patch > 0.45 ? 1 : -1;
-    patchDiver.setAttribute("transform", "translate(" + (CENTERS[2] + (CENTERS[0] + 42 - CENTERS[2]) * patchGo) + " " + (surfaceY(levels[2]) + 8 + (BOTTOM - 36 - (surfaceY(levels[2]) + 8)) * patchGo) + ") scale(" + patchFace + " 1)");
-    pickDivers.forEach(function (diverNode, index) {
-      var fromBoat = index < 2 ? 2 : 4;
-      var travel = gone(scene.pick);
-      var destX = LEFT + CELL * (index + 1);
-      var x = CENTERS[fromBoat] + (destX - CENTERS[fromBoat]) * travel;
-      var y = surfaceY(levels[fromBoat]) + 10 + (BOTTOM - 72 - (surfaceY(levels[fromBoat]) + 10)) * travel;
-      var face = destX < CENTERS[fromBoat] ? -1 : 1;
-      diverNode.setAttribute("opacity", scene.pick > 0.02 ? Math.min(1, scene.pick * 3) * (1 - scene.share) : 0);
-      diverNode.setAttribute("transform", "translate(" + x + " " + y + ") scale(" + face + " 1)");
+    crewNodes.forEach(function (node, index) {
+      var job = JOBS[index];
+      var homeX = CENTERS[job.from] + (job.slot - (job.slots - 1) / 2) * 16;
+      var homeY = surfaceY(levels[job.from]) + 8;
+      var target = jobTarget(job, Math.max(0, (motion.work - 0.15) / 0.85) * 72);
+      var x = homeX + (target.x - homeX) * motion.go;
+      var y = homeY + (target.y - homeY) * motion.go;
+      var outward = target.x >= homeX ? 1 : -1;
+      var face = motion.phase === "work" ? target.face : motion.phase === "back" ? -outward : outward;
+      node.setAttribute("opacity", motion.fade);
+      node.setAttribute("transform", job.kind === "jet" ? "translate(" + x + " " + y + ")" : "translate(" + x + " " + y + ") scale(" + face + " 1)");
+      if (node._arm) node._arm.setAttribute("class", motion.phase === "work" ? (job.kind === "leak" ? "patch-press" : "pick-arm") : "");
     });
-    var jetGo = gone(scene.jet);
-    jets[0].setAttribute("opacity", scene.jet > 0.02 ? Math.min(1, scene.jet * 3) * (1 - scene.share) : 0);
-    jets[1].setAttribute("opacity", scene.jet > 0.02 ? Math.min(1, scene.jet * 3) * (1 - scene.share) : 0);
-    jets[0].setAttribute("transform", "translate(" + (CENTERS[2] + (CENTERS[1] - CENTERS[2]) * jetGo) + " " + (surfaceY(levels[2]) + (TOP - 46 - surfaceY(levels[2])) * jetGo) + ")");
-    jets[1].setAttribute("transform", "translate(" + (CENTERS[4] + (CENTERS[3] - CENTERS[4]) * jetGo) + " " + (surfaceY(levels[4]) + (TOP - 52 - surfaceY(levels[4])) * jetGo) + ")");
     var second = scene.pour2 > 0.001;
     var jugNow = jugState(second ? scene.pour2 : Math.min(scene.pour, 5));
     var jugOpacity = second ? Math.min(1, scene.pour2 / 0.12) : scene.pour >= 4.98 ? 0 : 1;
