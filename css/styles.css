@@ -50,4 +50,13 @@ h1 { margin: 0; font-size: clamp(1.7rem, 3vw, 2.4rem); font-weight: 650; letter-
 @keyframes ping { from { transform: scale(0.35); opacity: 0.9; } to { transform: scale(3.1); opacity: 0; } }
 @keyframes pick { to { transform: rotate(-28deg); } }
 @keyframes flame { to { transform: scaleY(0.65); opacity: 0.55; } }
-@media (prefers-reduced-motion: reduce) { .cap, .ping-ring, .pick-arm, .flame { animation: none; } }
+.drip-drop { transform-box: fill-box; transform-origin: center; animation: drip 0.9s linear infinite; }
+.drip-drop.d2 { animation-delay: 0.3s; }
+.drip-drop.d3 { animation-delay: 0.58s; }
+.pour-stream { animation: pour 0.5s linear infinite; }
+.pour-stream.delay { animation-duration: 0.72s; }
+.splash { transform-box: fill-box; transform-origin: center; animation: splash 0.45s ease-out infinite; }
+@keyframes drip { 0% { transform: translateY(0); opacity: 0; } 18% { opacity: 0.95; } 100% { transform: translateY(26px); opacity: 0; } }
+@keyframes pour { to { stroke-dashoffset: -36; } }
+@keyframes splash { 50% { transform: scale(1.55); opacity: 0.45; } }
+@media (prefers-reduced-motion: reduce) { .cap, .ping-ring, .pick-arm, .flame, .drip-drop, .pour-stream, .splash { animation: none; } }

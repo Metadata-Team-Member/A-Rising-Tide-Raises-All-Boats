@@ -30,9 +30,9 @@
     { id: "gap", caption: "Same resources. The difference is access. Those blockers keep three boats low.", duration: 4500, from: poured, to: poured },
     { id: "talk", caption: "The boats signal each other. The rings are the conversation: what is blocking access, and who still has resources to share.", duration: 6000, from: poured, to: talking },
     { id: "agree", caption: "They agree. Clear the blockers together, then share what is already there.", duration: 4000, from: talking, to: agreed },
-    { id: "patch", caption: "Divers swim down and patch the leak, so resources stop draining away.", duration: 5500, from: agreed, to: patched },
-    { id: "walls", caption: "Others take the walls down with pickaxes, so the silos can open to each other.", duration: 6000, from: patched, to: opened },
-    { id: "jets", caption: "Above the water, jetpacks lift the cover and the narrow opening clear.", duration: 5000, from: opened, to: cleared },
+    { id: "patch", caption: "Divers leave the boats that are already up, swim to the leak, and patch it so resources stop draining away.", duration: 7500, from: agreed, to: patched },
+    { id: "walls", caption: "From those same boats, others swim to the walls and work them down, so the silos can open.", duration: 8000, from: patched, to: opened },
+    { id: "jets", caption: "Jetpacks lift off from the boats and clear the cover and the narrow opening.", duration: 7000, from: opened, to: cleared },
     { id: "share", caption: "With the blockers gone, the two higher levels share their resources out. Everyone meets on one level.", duration: 7000, from: cleared, to: shared },
     { id: "again", caption: "The same resources come around again. This time every boat rises together.", duration: 9000, from: shared, to: lifted },
     { id: "lesson", caption: "A rising tide raises all boats when the blockers are cleared first. Then what is added reaches everyone at the same time.", duration: 7000, from: lifted, to: lifted },
@@ -125,7 +125,11 @@
   });
   var leak = el("g", {});
   el("circle", { cx: CENTERS[0] + 46, cy: BOTTOM - 26, r: 5, fill: "#0a1320" }, leak);
-  el("circle", { cx: CENTERS[0] + 62, cy: BOTTOM + 2, r: 3, fill: "#4fd1c5" }, leak);
+  var drips = [
+    el("circle", { cx: CENTERS[0] + 52, cy: BOTTOM - 16, r: 2.3, fill: "#7ee7df", class: "drip-drop" }),
+    el("circle", { cx: CENTERS[0] + 58, cy: BOTTOM - 12, r: 1.8, fill: "#4fd1c5", class: "drip-drop d2" }),
+    el("circle", { cx: CENTERS[0] + 48, cy: BOTTOM - 8, r: 1.5, fill: "#bff6f1", class: "drip-drop d3" }),
+  ];
   var patchMark = el("rect", { x: CENTERS[0] + 40, y: BOTTOM - 32, width: 14, height: 10, rx: 2, fill: "#5ad19a" });
   var neck = el("path", { fill: "none", stroke: "#f5b94a", "stroke-width": 3 });
   var lid = el("ellipse", { cx: CENTERS[3], rx: 48, ry: 9, fill: "#243656", stroke: "#f5b94a", "stroke-width": 2 });
@@ -155,11 +159,15 @@
     var text = el("text", { x: CENTERS[index], y: 454, "text-anchor": "middle", fill: "#e6eefb", "font-size": 15, "font-weight": 650 });
     text.textContent = place.label;
   });
-  var stream = el("path", { fill: "none", stroke: "#4fd1c5", "stroke-linecap": "round" });
+  var stream = el("path", { fill: "none", stroke: "#9af3ec", "stroke-width": 3.6, "stroke-linecap": "round", "stroke-dasharray": "2 7", class: "pour-stream" });
+  var stream2 = el("path", { fill: "none", stroke: "#4fd1c5", "stroke-width": 2, "stroke-linecap": "round", "stroke-dasharray": "1 9", class: "pour-stream delay" });
+  var splash = el("circle", { r: 3.2, fill: "#bff6f1", class: "splash" });
   var jug = el("g", {});
-  el("rect", { x: -15, y: -26, width: 30, height: 36, rx: 7, fill: "#15233a", stroke: "#4fd1c5", "stroke-width": 2.5 }, jug);
-  el("path", { d: "M15 -6 H28", stroke: "#4fd1c5", "stroke-width": 4, "stroke-linecap": "round" }, jug);
-  el("rect", { x: -7, y: -34, width: 14, height: 8, rx: 2, fill: "#7aa7ff" }, jug);
+  el("path", { d: "M-18 6 C-20 6 -18 -8 -14 -16 C-10 -26 8 -26 12 -16 L16 -8 C24 -10 30 -4 28 4 C26 10 18 8 14 6 L12 14 C8 22 -14 22 -18 6 Z", fill: "#12304a", stroke: "#7ee7df", "stroke-width": 2.2 }, jug);
+  el("path", { d: "M-12 8 C-8 14 8 14 12 6 L10 -2 C4 4 -6 4 -12 8 Z", fill: "#14606c" }, jug);
+  el("path", { d: "M-10 2 H10", stroke: "#4fd1c5", "stroke-width": 2 }, jug);
+  el("path", { d: "M-16 -2 C-30 0 -30 16 -14 12", fill: "none", stroke: "#7aa7ff", "stroke-width": 3.2, "stroke-linecap": "round" }, jug);
+  el("rect", { x: -8, y: -30, width: 16, height: 7, rx: 2, fill: "#7aa7ff" }, jug);
 
   var cap = document.getElementById("cap");
   var elapsed = 0, playing = false, finished = false, capId = "";
@@ -208,30 +216,48 @@
       wall.setAttribute("height", Math.max(0, BOTTOM - sunk));
     });
     leak.setAttribute("opacity", 1 - scene.patch);
-    patchMark.setAttribute("opacity", scene.patch > 0.62 ? Math.min(1, (scene.patch - 0.62) / 0.25) : 0);
-    var lift = scene.jet * 78;
-    neck.setAttribute("opacity", 1 - scene.jet * 0.85);
+    drips.forEach(function (drop) { drop.setAttribute("display", scene.patch < 0.78 ? "" : "none"); });
+    patchMark.setAttribute("opacity", scene.patch > 0.55 ? Math.min(1, (scene.patch - 0.55) / 0.3) : 0);
+    var lift = Math.max(0, (scene.jet - 0.42) / 0.58) * 78;
+    neck.setAttribute("opacity", 1 - Math.min(1, lift / 70));
     neck.setAttribute("d", "M" + (CENTERS[1] - 28) + " " + (TOP + 36 - lift) + " L" + (CENTERS[1] - 10) + " " + (TOP + 4 - lift) + " H" + (CENTERS[1] + 10) + " L" + (CENTERS[1] + 28) + " " + (TOP + 36 - lift));
-    lid.setAttribute("opacity", 1 - scene.jet * 0.85);
+    lid.setAttribute("opacity", 1 - Math.min(1, lift / 70));
     lid.setAttribute("cy", TOP + 4 - lift);
-    patchDiver.setAttribute("opacity", scene.patch * (1 - scene.pick));
-    patchDiver.setAttribute("transform", "translate(" + (CENTERS[0] + 28) + " " + (TOP + 24 + scene.patch * (BOTTOM - TOP - 70)) + ")");
+    function gone(t) { var u = Math.min(1, Math.max(0, t) / 0.4); return u * u * (3 - 2 * u); }
+    var patchGo = gone(scene.patch);
+    patchDiver.setAttribute("opacity", scene.patch > 0.02 ? Math.min(1, scene.patch * 3) * (1 - scene.pick) : 0);
+    patchDiver.setAttribute("transform", "translate(" + (CENTERS[2] + (CENTERS[0] + 42 - CENTERS[2]) * patchGo) + " " + (surfaceY(levels[2]) + 8 + (BOTTOM - 36 - (surfaceY(levels[2]) + 8)) * patchGo) + ") scale(-1 1)");
     pickDivers.forEach(function (diverNode, index) {
-      diverNode.setAttribute("opacity", scene.pick * (1 - scene.share));
-      diverNode.setAttribute("transform", "translate(" + (LEFT + CELL * (index + 1)) + " " + (BOTTOM - 78 + (index % 2) * 16) + ")");
+      var fromBoat = index < 2 ? 2 : 4;
+      var travel = gone(scene.pick);
+      var destX = LEFT + CELL * (index + 1);
+      var x = CENTERS[fromBoat] + (destX - CENTERS[fromBoat]) * travel;
+      var y = surfaceY(levels[fromBoat]) + 10 + (BOTTOM - 72 - (surfaceY(levels[fromBoat]) + 10)) * travel;
+      var face = destX < CENTERS[fromBoat] ? -1 : 1;
+      diverNode.setAttribute("opacity", scene.pick > 0.02 ? Math.min(1, scene.pick * 3) * (1 - scene.share) : 0);
+      diverNode.setAttribute("transform", "translate(" + x + " " + y + ") scale(" + face + " 1)");
     });
-    jets[0].setAttribute("opacity", scene.jet * (1 - scene.share));
-    jets[1].setAttribute("opacity", scene.jet * (1 - scene.share));
-    jets[0].setAttribute("transform", "translate(" + CENTERS[1] + " " + (TOP - 8 - scene.jet * 46) + ")");
-    jets[1].setAttribute("transform", "translate(" + CENTERS[3] + " " + (TOP - 4 - scene.jet * 52) + ")");
+    var jetGo = gone(scene.jet);
+    jets[0].setAttribute("opacity", scene.jet > 0.02 ? Math.min(1, scene.jet * 3) * (1 - scene.share) : 0);
+    jets[1].setAttribute("opacity", scene.jet > 0.02 ? Math.min(1, scene.jet * 3) * (1 - scene.share) : 0);
+    jets[0].setAttribute("transform", "translate(" + (CENTERS[2] + (CENTERS[1] - CENTERS[2]) * jetGo) + " " + (surfaceY(levels[2]) + (TOP - 46 - surfaceY(levels[2])) * jetGo) + ")");
+    jets[1].setAttribute("transform", "translate(" + (CENTERS[4] + (CENTERS[3] - CENTERS[4]) * jetGo) + " " + (surfaceY(levels[4]) + (TOP - 52 - surfaceY(levels[4])) * jetGo) + ")");
     var second = scene.pour2 > 0.001;
     var jugNow = jugState(second ? scene.pour2 : Math.min(scene.pour, 5));
     var jugOpacity = second ? Math.min(1, scene.pour2 / 0.12) : scene.pour >= 4.98 ? 0 : 1;
     jug.setAttribute("opacity", jugOpacity);
-    jug.setAttribute("transform", "translate(" + jugNow.x + " 72)");
-    stream.setAttribute("opacity", jugNow.stream * jugOpacity);
-    stream.setAttribute("stroke-width", 3 + jugNow.stream);
-    stream.setAttribute("d", "M" + (jugNow.x + 22) + " 108 Q" + CENTERS[jugNow.index] + " 140 " + CENTERS[jugNow.index] + " 168");
+    jug.setAttribute("transform", "translate(" + jugNow.x + " 58)");
+    var pouring = jugNow.stream * jugOpacity;
+    stream.setAttribute("opacity", pouring);
+    stream2.setAttribute("opacity", pouring);
+    splash.setAttribute("opacity", pouring);
+    if (pouring > 0.02) {
+      var x1 = jugNow.x + 26, y1 = 64, x2 = CENTERS[jugNow.index], y2 = TOP + 24;
+      stream.setAttribute("d", "M" + x1 + " " + y1 + " C " + (x1 + 8) + " " + (y1 + 34) + ", " + (x2 - 12) + " " + ((y1 + y2) / 2) + ", " + x2 + " " + y2);
+      stream2.setAttribute("d", "M" + (x1 + 2) + " " + (y1 + 2) + " C " + (x1 + 14) + " " + (y1 + 40) + ", " + (x2 + 6) + " " + ((y1 + y2) / 2 + 6) + ", " + (x2 + 3) + " " + y2);
+      splash.setAttribute("cx", x2);
+      splash.setAttribute("cy", y2);
+    }
     if (capId !== now.chapter.id) {
       capId = now.chapter.id;
       cap.textContent = now.chapter.caption;
