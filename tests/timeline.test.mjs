@@ -169,3 +169,22 @@ test("the leak diver repairs the crack from the left", () => {
   assert.ok(diver.x < T.LEAK_AT.x - 0.1);
   assert.equal(diver.face, 1);
 });
+
+test("the message lines are short, and sit only on the three moments that need them", () => {
+  const keyed = [];
+  for (const mode of MODES) {
+    for (const c of chaptersFor(mode)) {
+      assert.ok(c.caption.length > 20 && c.caption.length < 230, `caption length of ${c.id}`);
+      if (c.key) {
+        keyed.push(c.id);
+        assert.ok(c.key.length <= 52, `key line of ${c.id} is short`);
+      }
+    }
+  }
+  assert.deepEqual([...new Set(keyed)].sort(), ["gap", "lesson", "wider"]);
+});
+
+test("each story ends on a chapter that offers the other ending", () => {
+  assert.equal(chaptersFor("clear").at(-1).id, "lesson");
+  assert.equal(chaptersFor("more").at(-1).id, "wider");
+});

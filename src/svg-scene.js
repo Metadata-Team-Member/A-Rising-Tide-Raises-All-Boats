@@ -117,7 +117,7 @@ export function createSvgScene({ svg }) {
     }
     waterSkin.setAttribute("d", `M${pts.join(" L")}`);
     waterBody.setAttribute("d", `M${pts.join(" L")} L${SX(4.97).toFixed(1)} ${BOTTOM} L${SX(0.03).toFixed(1)} ${BOTTOM} Z`);
-    boats.forEach((b, i) => b.setAttribute("transform", `translate(${SX(i + 0.5)} ${surfaceY(level(i + 0.5)) + 1})`));
+    boats.forEach((b, i) => b.setAttribute("transform", `translate(${SX(i + 0.5)} ${surfaceY(level(i + 0.5)) + 1}) scale(1.2)`));
     rings.forEach((g, i) => {
       g.setAttribute("opacity", state.rings);
       g.setAttribute("transform", `translate(${SX(i + 0.5)} ${surfaceY(levels[i]) - 22})`);
