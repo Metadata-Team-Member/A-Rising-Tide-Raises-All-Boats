@@ -1,6 +1,6 @@
 // The SVG renderer: the original flat storyboard, now drawn from the shared
 // timeline. Used when WebGL is not available.
-import { PLACES, LEAK_AT, BLOCKERS, blockerStatus, surfaceAt, smooth, clamp01 } from "./timeline.js";
+import { PLACES, LEAK_AT, surfaceAt, smooth, clamp01 } from "./timeline.js";
 
 const NS = "http://www.w3.org/2000/svg";
 const LEFT = 86, RIGHT = 954, TOP = 150, BOTTOM = 372;
@@ -78,10 +78,6 @@ export function createSvgScene({ svg }) {
   const lid = el("g", {});
   el("rect", { x: -50, y: -6, width: 100, height: 12, rx: 3, fill: "url(#grid)", stroke: "#2b3240", "stroke-width": 2 }, lid);
   el("path", { d: "M-14 -6 V-16 H14 V-6", fill: "none", stroke: "#2b3240", "stroke-width": 3 }, lid);
-  const blockerText = {};
-  for (const id of Object.keys(BLOCKERS)) {
-    blockerText[id] = el("text", { "text-anchor": "middle", fill: "#e6eefb", "font-size": 14, "font-weight": 700, stroke: "#0a1320", "stroke-width": 4, "paint-order": "stroke" });
-  }
   const stream = el("path", { fill: "none", stroke: "#bff6f1", "stroke-width": 4, "stroke-linecap": "round", "stroke-dasharray": "2 7", class: "pour-stream" });
   const splash = el("circle", { r: 3.2, fill: "#bff6f1" });
   const jug = el("g", {});
@@ -156,15 +152,6 @@ export function createSvgScene({ svg }) {
     neck.setAttribute("opacity", 1 - state.neck.away);
     lid.setAttribute("transform", `translate(${SX(3.5) + b2(state.lid)} ${TOP - 2 - lift(state.lid)})`);
     lid.setAttribute("opacity", 1 - state.lid.away);
-    const tagPos = { leak: [SX(LEAK_AT.x) + 52, SY(LEAK_AT.y) + 5], neck: [SX(1.5), TOP - 42 - lift(state.neck)], lid: [SX(3.5), TOP - 26 - lift(state.lid)] };
-    for (const id of Object.keys(BLOCKERS)) {
-      const status = blockerStatus(state, id);
-      const t = blockerText[id];
-      t.textContent = status === "cleared" || (id === "leak" && state.leak.patched > 0.6) ? "✓ " + (id === "leak" ? "Repaired" : "Lifted away") : "⚠ " + BLOCKERS[id].name;
-      t.setAttribute("x", tagPos[id][0]);
-      t.setAttribute("y", tagPos[id][1]);
-      t.setAttribute("opacity", (status === "cleared" && state.crewPhase === "home") || (id === "leak" && state.leak.gone > 0.2) ? 0 : 1);
-    }
     jug.setAttribute("display", state.jug.visible ? "" : "none");
     const jx = SX(state.jug.x), jy = SY(state.jug.y) - 10;
     jug.setAttribute("transform", `translate(${jx - 28} ${jy}) rotate(${state.jug.tilt * 38} 26 0)`);
