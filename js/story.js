@@ -12,7 +12,7 @@
   var CENTERS = PLACES.map(function (_, i) { return LEFT + CELL * i + CELL / 2; });
   function frame(pour, connected) { return { pour: pour, connected: connected }; }
   var CHAPTERS = [
-    { id: "table", caption: "Five groups share a table, but not a container. Each boat can only rise on what its own container holds.", duration: 5500, from: frame(0, 0), to: frame(0, 0) },
+    { id: "table", caption: "Five groups share an environment, but are siloed. Each boat can only rise on what resources they have available to them.", duration: 5500, from: frame(0, 0), to: frame(0, 0) },
     { id: "round", caption: "The same resources are poured into each container. Open ones fill. A leak, a narrow neck and a cover leave the others low.", duration: 14000, from: frame(0, 0), to: frame(5, 0) },
     { id: "gap", caption: "Same pour. Different levels. Nothing can cross the walls, so some boats stay low.", duration: 5500, from: frame(5, 0), to: frame(5, 0) },
     { id: "idea", caption: "The containers are joined. The walls between them come down, and the resources already on the table move to every boat.", duration: 18000, from: frame(5, 0), to: frame(5, 1) },
