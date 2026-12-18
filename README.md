@@ -14,7 +14,7 @@ Nothing on the page is a forecast or a statistic.
 
 ## Watch it
 
-[Open the story](https://metadata-team-member.github.io/A-Rising-Tide-Raises-All-Boats/)
+[Open the story](https://tide.proteastar.com/)
 
 Press **Play**, drag the progress slider, or pick a chapter.
 
